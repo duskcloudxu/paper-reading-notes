@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Laminar (EuroSys &#x27;26)</title>
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Mermaid for architecture & result diagrams -->
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-serif: "New York", "Songti SC", Georgia, "Noto Serif SC", serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --body-size: 17px;
+      --line-height: 1.8;
+      --max-width: 760px;
+      --radius: 14px;
+    }
+
+    /* Theme 1: Warm Paper (Default for iPad/Phone long reading) */
+    html[data-theme="paper"] {
+      --bg: #FBF8F1;
+      --surface: #F4EFE4;
+      --surface-elev: #FFFFFF;
+      --text: #23201B;
+      --text-muted: #665E52;
+      --border: #E6DEC8;
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.11);
+      --code-bg: #EFE9DC;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(45, 35, 20, 0.08);
+    }
+
+    /* Theme 2: Crisp Light */
+    html[data-theme="light"] {
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --surface-elev: #FFFFFF;
+      --text: #111827;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --code-bg: #F1F5F9;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    /* Theme 3: OLED Night */
+    html[data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-elev: #1C232D;
+      --text: #E6EDF3;
+      --text-muted: #8B949E;
+      --border: #30363D;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --code-bg: #21262D;
+      --claim-bg: rgba(59, 130, 246, 0.18); --claim-fg: #93C5FD;
+      --proven-bg: rgba(16, 185, 129, 0.18); --proven-fg: #6EE7B7;
+      --infer-bg: rgba(239, 68, 68, 0.18); --infer-fg: #FCA5A5;
+      --link-bg: rgba(139, 92, 246, 0.18); --link-fg: #C4B5FD;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--body-size);
+      line-height: var(--line-height);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Glass Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    }
+    .top-bar-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #FFF;
+      border-color: var(--accent);
+    }
+
+    /* Quick Step Pills */
+    .step-nav {
+      max-width: var(--max-width);
+      margin: 14px auto 0;
+      padding: 0 18px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .step-nav::-webkit-scrollbar { display: none; }
+    .step-pill {
+      flex: 0 0 auto;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .step-pill:hover, .step-pill:active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main Reading Container */
+    .article {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+    @media (min-width: 768px) {
+      .article { padding: 28px 36px 60px; }
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+    .venue-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 18px 0 24px;
+      font-size: 14.5px;
+    }
+    .meta-card ul { margin: 0; padding-left: 18px; }
+    .meta-card li { margin: 5px 0; }
+
+    /* Headings */
+    .heading-l2 {
+      margin: 40px 0 16px;
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      font-size: 1.32em;
+      line-height: 1.35;
+      scroll-margin-top: 72px;
+    }
+    .heading-l3 {
+      margin: 30px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.16em;
+      line-height: 1.4;
+      scroll-margin-top: 72px;
+    }
+    .heading-l4 {
+      margin: 20px 0 8px;
+      font-size: 0.98em;
+      font-weight: 700;
+      color: var(--accent);
+      scroll-margin-top: 72px;
+    }
+    .heading-l4.sub-en { color: #2563EB; }
+    .heading-l4.sub-zh { color: var(--accent); }
+    .heading-l4.sub-math { color: #059669; }
+    .heading-l4.sub-vocab { color: #7C3AED; }
+    html[data-theme="dark"] .heading-l4.sub-en { color: #93C5FD; }
+    html[data-theme="dark"] .heading-l4.sub-math { color: #6EE7B7; }
+    html[data-theme="dark"] .heading-l4.sub-vocab { color: #C4B5FD; }
+
+    p { margin: 0 0 14px; text-align: left; word-break: break-word; }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin: 6px 0; }
+    strong { font-weight: 700; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-word;
+    }
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 16px 0;
+    }
+    .code-block code { background: none; padding: 0; }
+
+    .section-divider {
+      border: none;
+      border-top: 1px dashed var(--border);
+      margin: 30px 0;
+    }
+
+    /* Callouts & Critical Reading Tags */
+    .callout {
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      color: var(--text-muted);
+      font-size: 0.95em;
+    }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+      vertical-align: baseline;
+    }
+    .tag-claim { background: var(--claim-bg); color: var(--claim-fg); }
+    .tag-proven { background: var(--proven-bg); color: var(--proven-fg); }
+    .tag-infer { background: var(--infer-bg); color: var(--infer-fg); }
+    .tag-link { background: var(--link-bg); color: var(--link-fg); }
+
+    .local-file-pill {
+      display: inline-block;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+
+    /* Tables (Horizontal scroll on mobile) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88em;
+      min-width: 520px;
+    }
+    th, td {
+      padding: 10px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    th {
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Math blocks */
+    .math-block {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .katex-display { margin: 0 !important; }
+
+    /* Mermaid Diagrams */
+    .mermaid-card {
+      margin: 20px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .mermaid-toolbar {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zoom-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mermaid-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .mermaid {
+      display: inline-block;
+      min-width: 100%;
+      margin: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+    }
+    .mermaid svg {
+      max-width: 100% !important;
+      height: auto !important;
+      font-size: 15px !important;
+    }
+
+    /* Fullscreen Diagram Lightbox */
+    .diagram-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      flex-direction: column;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    }
+    .diagram-modal.open { display: flex; }
+    .diagram-modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #FFF;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .diagram-modal-body {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface-elev);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .diagram-modal-body svg {
+      min-width: 680px;
+      max-width: none !important;
+      height: auto !important;
+    }
+
+    /* Floating TOC Button & Drawer (One-thumb friendly) */
+    .toc-fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 950;
+      background: var(--accent);
+      color: #FFF;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 980;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toc-backdrop.open { opacity: 1; pointer-events: auto; }
+    .toc-drawer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      top: 0;
+      width: min(84vw, 360px);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 990;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .toc-drawer.open { transform: translateX(0); }
+    .toc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .toc-list {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 12px 24px;
+      flex: 1;
+    }
+    .toc-item {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 2px;
+    }
+    .toc-item.l2 { font-weight: 700; color: var(--accent); margin-top: 8px; }
+    .toc-item.l3 { padding-left: 22px; color: var(--text-muted); }
+    .toc-item:hover, .toc-item.active { background: var(--accent-soft); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="back-link" href="index.html">← 精读书架</a>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="adjustFont(-1)" aria-label="缩小字体">A-</button>
+        <button class="ctrl-btn" onclick="adjustFont(1)" aria-label="放大字体">A+</button>
+        <button class="ctrl-btn" data-theme-btn="paper" onclick="setTheme('paper')">护眼</button>
+        <button class="ctrl-btn" data-theme-btn="light" onclick="setTheme('light')">浅色</button>
+        <button class="ctrl-btn" data-theme-btn="dark" onclick="setTheme('dark')">夜间</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="step-nav" aria-label="快速跳转">
+    <a class="step-pill" href="#step-0">🎯 第 0 步 · 粗读定位</a>
+    <a class="step-pill" href="#step-1">🔬 第 1 步 · 分节精读</a>
+    <a class="step-pill" href="#step-2">💡 第 2 步 · 输出复盘</a>
+  </nav>
+
+  <main class="article">
+    <div class="hero">
+      <span class="venue-badge">EuroSys &#x27;26（本地为 arXiv:2510.12633v1 预印本）</span>
+      <h1>Laminar (EuroSys &#x27;26)</h1>
+      <p class="hero-sub">Laminar: A Scalable Asynchronous RL Post-Training Framework</p>
+    </div>
+
+    <div class="meta-card"><ul><li><strong>论文全称</strong>：<em>Laminar: A Scalable Asynchronous RL Post-Training Framework</em></li><li><strong>作者与机构</strong>：Guangming Sheng, Yuxuan Tong, ..., Chuan Wu（HKU &amp; ByteDance Seed）</li><li><strong>会议 / 年份</strong>：EuroSys &#x27;26（本地为 arXiv:2510.12633v1 预印本）</li><li><strong>本地原文</strong>：<span class="local-file-pill" title="file:///c:/Users/taoxu/OneDrive/Documents/projects-win/Paper%20Playground/papers_pdf/01_L3_Stateful_Container_Sandbox/02_Laminar_EuroSys26.pdf">📄 02_Laminar_EuroSys26.pdf</span></li><li><strong>当前阶段</strong>：✅ 第 0 步：粗读定位已完成 ｜ ✅ 第 1 步：分节精读已完成 ｜ ✅ 第 2 步：输出与复盘已完成</li></ul></div>
+<hr class="section-divider">
+<h2 id="step-0" class="heading-l2" data-step="0">第 0 步：粗读定位报告</h2>
+<h3 id="sec-3-1-一句话说清" class="heading-l3">1. 一句话说清</h3>
+<p>Laminar 针对大规模 RL 后训练中长尾生成气泡与全局权重同步锁步的问题，在 <code>verl</code> + Ray 之上构建了<strong>全解耦的轨迹级异步框架</strong>：用<strong>分层 CPU Relay 权重广播</strong>把 Actor 同步停顿压到 1 秒级，并用<strong>在线动态轨迹重打包（Dynamic Repacking）</strong>消除长尾 GPU 显存空转，在最高 <strong>1,024 张 H800</strong> 上相对 <code>verl</code> 实现最高 <strong>5.48×</strong> 吞吐提升、相对 AReaL 平均快 <strong>1.39×</strong>。</p>
+<h3 id="sec-4-2-keshav-5-个-c-自检" class="heading-l3">2. Keshav 5 个 C 自检</h3>
+<div class="table-scroll"><table><thead><tr><th>维度</th><th>评估</th></tr></thead><tbody><tr><td><strong>Category（论文类型）</strong></td><td>分布式 RL 训练框架系统设计论文（基于 <code>verl</code> + Ray + vLLM 0.9.0 + FSDP/Ulysses SP + UCX，约 11k LoC Python，工程落地极贴近你们现有栈）。</td></tr><tr><td><strong>Context（研究背景）</strong></td><td><code>verl</code> 团队（字节 Seed + HKU）自己的下一代异步演进工作：面对推理模型长尾响应（P99 长度是中位数的 10×），同步 colocated 模式气泡极大，而 AReaL 等 partial rollout 方案会在单条轨迹内混入多个权重版本，带来精度风险和 KV 重算开销。</td></tr><tr><td><strong>Correctness（假设是否成立与潜在盲区）</strong></td><td><strong>成立的部分</strong>：单轨迹内保持单一权重版本（避免 mixed-version 收敛退化）、CPU Relay 解耦 GPU 显存与权重分发、基于 KVCache 利用率拐点触发 Best-Fit 重打包，逻辑严密且有数学推导（Appendix D）。<br><span class="tag tag-infer">隐藏假设与局限（精读 PDF 后的关键发现）</span>：① 本版论文的多轮工具评测（§8）<strong>仅跑了 7B 模型的 ReTool 数学代码沙箱（最多 8 次调用）</strong>，并未评测 40 轮以上的重容器 SWE-bench；② 完全把外部代码沙箱视为无状态黑盒 RPC——当 <code>Dynamic Repack</code> 在跨机迁移长尾 GPU 轨迹时，<strong>没有考虑有状态容器亲和性或 CPU 沙箱节流</strong>；③ 在小规模集群（<span class="math-inline">\(\le 64\)</span> GPU，Appendix B）中加速比会从 5.48× 显著回落到约 1.41×。</td></tr><tr><td><strong>Contributions（核心贡献）</strong></td><td>① 提出全解耦四模块异步架构与“固有陈旧度（Inherent Staleness）”机制（无需手动调 staleness 上限 <span class="math-inline">\(k\)</span>，实测自然稳定在 0–4）；② 设计基于 UCX RDMA 链式流水线的分层 CPU Relay 权重分发（72B 同步 Actor 仅停 1.40s，127 节点广播 &lt;1.6s，故障 &lt;1s 重建）；③ 提出基于 KVCache 利用率 ramp-down 检测的在线动态重打包算法（Algorithm 1，生成吞吐 +26%，开销仅 0.69s）。</td></tr><tr><td><strong>Clarity（写得清不清楚）</strong></td><td>非常清晰！尤其是 Figure 3 把五种 RL 调度范式画在同一张对比图里，概念一眼通透；公式与 Algorithm 1 也很克制，对 Ray/<code>verl</code> 背景的读者极友好。</td></tr></tbody></table></div>
+<h3 id="sec-5-3-论证链图" class="heading-l3">3. 论证链图</h3>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    P[&quot;问题：RL 长尾响应 (P99=10x 中位数) + 全局权重同步阻塞 + Partial Rollout 混合权重精度与 KV 重算开销&quot;]
+    I[&quot;核心想法：保持单轨迹权重一致性，将 Rollout / Trainer / 权重分发 / 数据缓冲彻底解耦&quot;]
+    M[&quot;关键机制：分层 CPU Relay (UCX 链式流水线广播) + 在线动态轨迹重打包 (监控 KVCache 拐点 Best-Fit 合并)&quot;]
+    E[&quot;实验证据：最高 1024 H800 上吞吐超 verl 5.48x、超 AReaL 1.39x；收敛快 1.59-1.77x；Repack 吞吐 +26% (仅 0.69s 开销)&quot;]
+    C[&quot;结论：轨迹级异步 + Relay + 动态重打包可在不牺牲收敛的前提下实现千卡级线性扩展，但有状态沙箱协同尚未触及&quot;]
+
+    P --&gt; I --&gt; M --&gt; E --&gt; C</pre></div></div>
+<h3 id="sec-6-4-论文骨架-严格按原文目录" class="heading-l3">4. 论文骨架（严格按原文目录）</h3>
+<ul>
+<li><strong>§1 Introduction</strong>：指出同步 RL 与现有异步 RL（如 AReaL）在千卡扩展时的根本矛盾，给出 Laminar 的三项核心设计。</li>
+<li><strong>§2 Background and Motivation</strong>：量化长尾数据偏斜（数学推理生成占 83.1%；多轮工具场景生成占 51.5% + 环境占 30.2%，§2.2），对比 5 种调度范式（§2.3，Figure 3），总结 3 大系统挑战（§2.4）。</li>
+<li><strong>§3 Fully Decoupled Architecture Design</strong>：介绍四模块架构（Rollout / Data Buffer / Relay Workers / Trainer，§3.1）、异步工作流（§3.2）与端到端容错（§3.3）。</li>
+<li><strong>§4 Async Weight Sync Using Relay Workers</strong>：详述分层 CPU Relay 设计动机（§4.1）、Master + Host Relay 的 UCX RDMA 链式流水线广播（§4.2）以及 <span class="math-inline">\(O(1)\)</span> 故障自愈（§4.3）。</li>
+<li><strong>§5 Bubble Elimination in Long-tail Generation</strong>：介绍长尾气泡回收流程（§5.1）以及基于 KVCache 利用率 ramp-down 监控的在线 Best-Fit 重打包算法（§5.2，Algorithm 1）。</li>
+<li><strong>§6 Trajectory-level Asynchrony Analysis</strong>：分析为何无需人为硬设陈旧度阈值，给出“固有陈旧度（Inherent Staleness）”的实证与边界分析。</li>
+<li><strong>§7 Implementation</strong>：交代基于 <code>verl</code> + Ray + vLLM 0.9.0 + UCX 的 ~11k LoC 实现细节。</li>
+<li><strong>§8 Evaluation</strong>：在 Qwen2.5 7B/32B/72B、最高 1,024 H800 上评测吞吐（§8.1）、收敛速度（§8.2）、Relay 权重同步（§8.3）、Repack 消融（§8.4）与整机宕机 252s 恢复（§8.5）。</li>
+<li><strong>§9 Related Work</strong> &amp; <strong>§10 Conclusion</strong>：对比主流 RL 框架并总结。</li>
+<li><strong>Appendices A–D</strong>：超参分布（A）、大小集群收益差异（B）、Partial Rollout 讨论（C）、链式广播延迟证明（D）。</li>
+</ul>
+<h3 id="sec-7-5-关键图表-阅读顺序-先看-figure-3-figure-5-fig" class="heading-l3">5. 关键图表（阅读顺序：先看 Figure 3 → Figure 5 → Figure 9 → Figure 11 &amp; 12）</h3>
+<ol>
+<li><strong>先看 Figure 3（五种 RL 范式时间线对比）</strong>：全篇最精华的一张图，把 Colocated <code>verl</code>、1-step async、Stream async、Partial Rollout（AReaL）与 Laminar 的气泡来源与权重一致性差异讲得一清二楚。</li>
+<li><strong>再看 Figure 5（四模块解耦架构图）</strong>：展示 Prompt / Partial Response / Experience Buffer 与 CPU Relay 如何在 Ray 之上协同。</li>
+<li><strong>再看 Figure 9（长尾期 GPU KVCache 利用率衰减曲线）</strong>：直观解释为什么长尾期 GPU 显存和算力同时闲置，以及 Algorithm 1 在哪个拐点介入重打包。</li>
+<li><strong>最后看 Figure 11 &amp; 12（千卡扩展性主结果）</strong>：看清 7B/32B/72B 在不同卡数下相对 <code>verl</code> 与 AReaL 的真实加速幅度。</li>
+</ol>
+<h3 id="step-1" class="heading-l3" data-step="1">6. 重点建议（第 1 步怎么分配精力）</h3>
+<ul>
+<li><strong>🔥 强烈建议精读</strong>：<strong>§2.3 &amp; §3</strong>（范式对比与四模块解耦，直接指导你们改 <code>verl</code>/Ray 架构）、<strong>§4</strong>（CPU Relay 权重同步，工程含金量最高）、<strong>§5</strong>（Dynamic Repacking 与 Algorithm 1，核心创新点）。</li>
+<li><strong>👀 扫一下就够</strong>：<strong>§6</strong>（看懂 Inherent Staleness 结论与 Figure 10 即可）、<strong>§7 &amp; §8.5</strong>（实现清单与容错常规评测）、<strong>Appendices C–D</strong>（数学证明跳过，但 <strong>Appendix B 小集群分析</strong>建议扫一眼，评估你们实验规模下的真实收益）。</li>
+</ul>
+<h3 id="sec-9-7-先修知识" class="heading-l3">7. 先修知识</h3>
+<ol>
+<li><strong><code>verl</code> 的 HybridFlow / Single-Controller + Multi-Controller 模型</strong>：理解 <code>verl</code> 如何在 Ray 上编排 Actor/Rollout 权重同步。</li>
+<li><strong>Partial Rollout（AReaL）</strong>：理解把一条未完成的轨迹在权重更新时截断、换新权重重算 KV 后继续生成的做法及其代价。</li>
+<li><strong>UCX / RDMA 链式流水线广播（Chain-Pipelined Broadcast）</strong>：把大权重切块后沿节点链流水传递，延迟近似 <span class="math-inline">\(O(\text{Size} + N \cdot \text{ChunkLatency})\)</span> 而非 <span class="math-inline">\(O(N \cdot \text{Size})\)</span>。</li>
+</ol>
+<h3 id="sec-10-8-值不值得读-ai-infra-k8s-ray-视角" class="heading-l3">8. 值不值得读（AI Infra / K8s + Ray 视角）</h3>
+<p><strong>必读（P0 工程蓝图）</strong>。它直接长在你们正在用的 <strong><code>verl</code> + Ray</strong> 技术栈上，代码量仅 11k LoC，是最容易复现和魔改的基线系统。更重要的是，它为我们指明了一个极好的<strong>跨层切入点</strong>：Laminar 只管 GPU 侧的 <code>Dynamic Repack</code>，对 K8s 上的多轮有状态容器沙箱完全盲视——当轨迹在多轮代码执行中长尾卡在容器 CPU/IO 或跨机迁移时，如何把 <strong>Ray 侧的轨迹重打包</strong> 与 <strong>K8s 侧的有状态容器调度/亲和迁移</strong> 打通，是一个非常硬核且自然衔接 Laminar 的研究方向。</p>
+<hr class="section-divider">
+<h2 id="step-1" class="heading-l2" data-step="1">第 1 步：分节精读</h2>
+<blockquote class="callout">
+<p>按原文顺序 §1–§10 + Appendices 逐节展开。重点节（§2, §3, §4, §5, §8）严格执行「英文要点 + 中文讲解（含三段式批判拆解）+ 关键数字/公式 + 词汇」；扫读节（§1, §6, §7, §9, §10, Appendices）精炼总结核心结论并衔接下文。</p>
+</blockquote>
+<hr class="section-divider">
+<h3 id="sec-12-1-introduction-扫读" class="heading-l3">§1 Introduction（扫读）</h3>
+<ul>
+<li><strong>核心总结</strong>：LLM RL 后训练正向千卡乃至十万卡规模演进（如 xAI Grok 4 扩展到 200k GPU），但长尾响应偏斜使单轮数学任务的生成阶段占据高达 <strong>83.1%</strong> 的总时间（多轮代码任务中生成占 <strong>51.5%</strong>、环境交互占 <strong>30.2%</strong>、训练仅占 <strong>18.3%</strong>），且 P99 长度可达中位数的 <strong>10×</strong>。现有异步框架仍受制于全局权重同步与静态 <span class="math-inline">\(k\)</span>-step 陈旧度上限（<span class="math-inline">\(k=1\)</span> 藏不住长尾，<span class="math-inline">\(k&gt;1\)</span> 伤收敛），因此 Laminar 提出<strong>轨迹级异步（trajectory-level asynchrony）</strong>，通过全解耦架构、CPU Relay 分层权重服务与在线动态重打包，在最高 <strong>1,024 卡</strong>上实现最高 <strong>5.48×</strong> 吞吐加速。</li>
+<li><span class="tag tag-link">衔接下一节</span>：引言亮出结论后，§2 开始量化长尾偏斜的根因，并用同一套时间线坐标系把 5 种 RL 调度范式放在一起做横向解剖。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-13-2-background-and-motivation-重点精读" class="heading-l3">§2 Background and Motivation（🔥 重点精读）</h3>
+<h4 id="sec-14-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Severe long-tail skewness in modern RL</strong>: Reasoning and multi-turn agentic workloads exhibit extreme heterogeneity in both response lengths (P99 reaching 10× the median) and external sandbox execution latency, starving memory-bound LLM decoding of large batch sizes and causing generation to dominate up to 83.1% of iteration time.</li>
+<li><strong>Global synchronization bottlenecks existing async RL</strong>: Even asynchronous designs such as one-step staleness and stream generation enforce a batch-level global weight synchronization barrier, forcing fast rollouts to idle behind stragglers and preventing linear scaling when adding GPUs.</li>
+<li><strong>Partial rollout trades bubbles for recomputation and bias</strong>: Frameworks like AReaL interrupt ongoing trajectories at global sync points to swap weights mid-sequence, which incurs repeated KVCache re-prefill overhead every iteration and mixes multiple policy versions inside a single trajectory, degrading convergence speed.</li>
+<li><strong>Rigid staleness bounds couple throughput with stability</strong>: Treating staleness bound <span class="math-inline">\(k\)</span> as a static hyperparameter cannot adapt to dynamically shifting trajectory lengths during RL training, motivating trajectory-level asynchrony where each trajectory completes on a consistent weight version at its own pace.</li>
+<li><strong>Three system challenges for trajectory-level asynchrony</strong>: Achieving full decoupling requires (i) zero-HBM-overhead, non-blocking asynchronous weight sync, (ii) online consolidation of long-tail straggler rollouts without offline profiling, and (iii) component-isolated fault tolerance beyond brittle NCCL collectives.</li>
+</ol>
+<h4 id="sec-15-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果用你们熟悉的 <strong><code>verl</code> + Ray + K8s</strong> 视角来看 §2，它本质上是在解释“为什么把 <code>verl</code> 从同步改成普通异步（1-step / stream / partial rollout）依然扩不到千卡”：</p>
+<ul>
+<li>在 <code>verl</code> 的同步 colocated 模式（Figure 3(a)）里，所有 GPU 必须等最后一条 16K 的长尾轨迹吐完 <code>&lt;eos&gt;</code> 才能切回 Actor 训练；即便是 Inter-stage Fusion（如 RLHFuse）把经验准备和生成重叠，因为经验准备只占总迭代时间的 <strong>7.3%</strong>，收益微乎其微。</li>
+<li>换成 Disaggregated 的 1-step 异步或 Stream Generation（Figure 3(b)(c)），虽然训练和生成分开了，但依然存在<strong>全局权重同步栅栏（Global Sync Barrier）</strong>——整批数据没齐、所有 Rollout 没等齐，权重就不能统一下发，而且 Stream Generation 还得额外留一份显存缓存旧权重。</li>
+<li>AReaL 的 Partial Rollout（Figure 3(d)）选择在同步点强行“腰斩”长尾轨迹、换新权重后重算 KVCache（re-prefill）继续生成，虽然消了气泡，但每轮都在重复 re-prefill，且一条轨迹前半截是 <span class="math-inline">\(W_n\)</span>、后半截是 <span class="math-inline">\(W_{n+1}\)</span>，在 GRPO 这类无 Critic 算法里会引入策略分布偏移。</li>
+<li>基于此，Laminar 抓住了 LLM Decode 是 <strong>Memory-bound</strong> 的物理事实（Figure 4 显示 batch size 从 8 扩到 64，单步 decode 延迟几乎不变），提出“让每条轨迹用同一版权重跑完，但把落单的长尾轨迹打包合并到少数 GPU 上”，同时把权重分发从 NCCL GPU-to-GPU 挪到 CPU 侧，一并解决显存争抢和 NCCL 缺容错的问题。</li>
+</ul>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：全局权重同步和静态 <span class="math-inline">\(k\)</span> 是阻碍异步 RL 扩展的根本枷锁；打破锁步实现轨迹级异步，就能在不牺牲单轨迹策略一致性的前提下同时获得高吞吐、低陈旧度和强容错。</li>
+<li><span class="tag tag-proven">实验证明的</span>：Figure 1(b) 与 Figure 2 用实测数据证明了单轮生成占 <strong>83.1%</strong>、多轮生成+环境占 <strong>81.7%</strong>、P99 长度达中位数 <strong>10×</strong>、代码沙箱延迟尾部拉长至 ~600s；Figure 4 在 H800 上实测 Qwen2.5-7B/32B（seqlen=4096）证明小 batch（如 &lt;8）与大 batch（如 64）的单步 decode 延迟几乎持平，为后续 Repack 提供了硬依据。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：作者在 §2.2 把 SWE-Bench 和代码沙箱延迟（Figure 2 右图）作为多轮长尾的重要动机，但后文 §8 的多轮实验实际上<strong>只测了 ReTool（7B，最多 8 次代码调用）</strong>，且把沙箱当成无状态外部 RPC；如果沙箱本身像 SWE-Bench 一样是有状态 Docker/K8s Pod，单纯看 GPU decode 的 memory-bound 特性并不够——容器侧的排队、CPU 节流和状态亲和性在 §2 的挑战拆解中被完全忽略了。</li>
+<li><span class="tag tag-link">衔接下一节</span>：§2 抛出了“异步权重同步、单机长尾打包、大规模容错”三大挑战后，§3 先给出 Laminar 顶层的四模块全解耦架构，把这三件事的职责边界划清楚。</li>
+</ul>
+<h4 id="sec-16-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li>单轮数学任务时间占比（Figure 1(b)）：生成 <strong>83.1%</strong>，训练 <strong>16.9%</strong>。</li>
+<li>多轮代码任务时间占比（Figure 1(b)）：生成 <strong>51.5%</strong>，环境交互 <strong>30.2%</strong>，训练 <strong>18.3%</strong>。</li>
+<li>响应长度偏斜（Figure 2）：P99 长度 <span class="math-inline">\(\approx 10\times\)</span> P50（中位数）；经验准备仅占单次 RL 迭代的 <strong>7.3%</strong>。</li>
+<li>Decode 内存墙特征（Figure 4）：在 H800（seqlen=4096）上，decode batch size 从 <strong>1–8</strong> 增至 <strong>64</strong> 时，单步 decode 延迟基本保持平稳。</li>
+</ul>
+<h4 id="sec-17-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>long-tail skewness</strong>（长尾偏斜）：指生成长度或环境延迟呈现极端右偏分布（P99 远大于 P50）。</li>
+<li><strong>lockstep</strong>（锁步 / 强同步）：多个分布式组件必须按同一节奏在全局同步点互相等待的执行模式。</li>
+<li><strong>partial rollout</strong>（部分生成 / 分段回滚）：在权重更新时中断未完成轨迹、切换新权重并重算 KV 后继续生成的机制（AReaL 核心做法）。</li>
+<li><strong>memory-bound</strong>（内存带宽受限）：LLM Decode 阶段算力未打满、瓶颈在 HBM 权重读写带宽的特性。</li>
+<li><strong>staleness bound</strong>（陈旧度上限）：异步 RL 中允许 rollout 权重落后于最新 actor 权重的最大迭代步数 <span class="math-inline">\(k\)</span>。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-18-3-fully-decoupled-architecture-desig" class="heading-l3">§3 Fully Decoupled Architecture Design（🔥 重点精读）</h3>
+<h4 id="sec-19-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Complete data and parameter decoupling</strong>: Laminar breaks both producer-consumer coupling (rollout generation vs. trainer batch consumption) and parameter lockstep (actor updates vs. rollout weight fetching) across all components.</li>
+<li><strong>Four modular components isolated by failure domain</strong>: The system comprises a Rollout Module (CPU-hosted Rollout Manager + GPU Rollouts), a CPU-hosted Data Module (Prompt Pool, Partial Response Pool, Experience Buffer), a hierarchical CPU Relay Worker tier, and a colocated GPU Trainer.</li>
+<li><strong>Continuous 8-step asynchronous workflow</strong>: Rollouts pull prompts, stream in-progress states to the Partial Response Pool, commit finished trajectories to the Experience Buffer, and asynchronously fetch latest weights over PCIe from colocated relays, while the trainer pushes updated weights to the master relay and immediately resumes training.</li>
+<li><strong>Component-isolated fault tolerance and elasticity</strong>: Heartbeat-based failover isolates rollout, relay, and trainer faults—preserving in-progress trajectories in the Partial Response Pool and enabling dynamic node addition/eviction without global job restarts.</li>
+</ol>
+<h4 id="sec-20-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§3 是最适合直接对照 <strong><code>verl</code> + Ray</strong> 代码结构来读的一节。Laminar 把原本拧在一起的 <code>verl</code> 控制面与数据面彻底拆成 4 个松耦合服务（全部跑在 Ray Actor / 独立进程上）：</p>
+<ol>
+<li><strong>Rollout Module</strong>：把 <strong>Rollout Manager</strong> 单独放到 CPU 节点上（类似于 K8s Control Plane 与 Worker Node 隔离，GPU 节点挂了不影响调度大脑），由它统一监控各 Rollout 副本的 KVCache 负载、触发 Repack、维护权重广播拓扑和心跳探活。</li>
+<li><strong>Data Module</strong>：拆成三个独立的 CPU 进程——<strong>Prompt Pool</strong>（题库）、<strong>Partial Response Pool</strong>（类似“飞行中轨迹的 WAL / 状态托管层”，持续流式记录未完成轨迹的 token 与统计信息，专门用来抗节点宕机）、<strong>Experience Buffer</strong>（已完成轨迹池，提供可插拔的 Writer/Sampler 接口，方便以后换优先级采样或驱逐策略）。</li>
+<li><strong>Relay Workers</strong>：每台 Rollout GPU 机器上常驻一个 CPU 进程作为本地权重缓存，其中一台被选为 <strong>Master Relay</strong> 负责对接 Trainer 并向下游广播，Rollout 进程随时走 PCIe 共享内存拉权重，彻底不占 GPU 显存和 SM。</li>
+<li><strong>Trainer</strong>：独占一组 GPU（内部依然沿用 <code>verl</code> 的 Actor/Critic/Ref 时分复用 colocated 方式），训练完直接把权重甩给 Master Relay 就立刻开下一轮。</li>
+</ol>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    subgraph DataMod[&quot;Data Module (CPU Processes)&quot;]
+        PP[&quot;Prompt Pool&quot;]
+        PRP[&quot;Partial Response Pool (In-Progress WAL)&quot;]
+        EB[&quot;Experience Buffer (Writer / Sampler)&quot;]
+    end
+
+    subgraph Control[&quot;Control Plane (CPU)&quot;]
+        RM[&quot;Rollout Manager (Health / Topology / Repack)&quot;]
+    end
+
+    subgraph TrainCluster[&quot;Trainer Workers (GPU)&quot;]
+        TR[&quot;Actor / Critic / Ref (Colocated Time-Sharing)&quot;]
+    end
+
+    subgraph RelayTier[&quot;Hierarchical Relay Workers (Host CPU Memory)&quot;]
+        MR[&quot;Master Relay (Concat &amp; Reshard)&quot;]
+        R1[&quot;Relay Worker 1 (CPU)&quot;]
+        RN[&quot;Relay Worker N (CPU)&quot;]
+        MR --&gt;|&quot;6. UCX RDMA Chain Broadcast&quot;| R1
+        R1 --&gt;|&quot;6. Pipelined Chunks&quot;| RN
+    end
+
+    subgraph RolloutCluster[&quot;Rollout Replicas (GPU)&quot;]
+        RO0[&quot;Rollout 0 (vLLM)&quot;]
+        RO1[&quot;Rollout 1 (vLLM)&quot;]
+        RON[&quot;Rollout N (vLLM)&quot;]
+    end
+
+    PP --&gt;|&quot;1. Pull Prompts&quot;| RO0
+    RO0 --&gt;|&quot;2. Stream In-Progress&quot;| PRP
+    RO0 --&gt;|&quot;3. Commit Completed&quot;| EB
+    EB --&gt;|&quot;4. Sample Batch&quot;| TR
+    TR --&gt;|&quot;5. Push Weights (RDMA)&quot;| MR
+    MR --&gt;|&quot;7. PCIe Shared Mem&quot;| RO0
+    R1 --&gt;|&quot;7. PCIe Shared Mem&quot;| RO1
+    RN --&gt;|&quot;7. PCIe Shared Mem&quot;| RON
+    RM -.-&gt;|&quot;8. Monitor KVCache &amp; Trigger Repack&quot;| RolloutCluster
+    RM -.-&gt;|&quot;Fault Recovery &amp; Chain Rebuild&quot;| RelayTier</pre></div></div>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：四模块全解耦不仅消除了全局同步瓶颈，还天然获得了弹性扩缩容（Elasticity）与组件级故障隔离，单台 Rollout 宕机不会打断训练或丢失跑了数小时的半成品轨迹。</li>
+<li><span class="tag tag-proven">实验证明的</span>：§8.5 实测手动杀掉一台含 2 个 Rollout 副本的机器后，Trainer 基本不停机，整机替换与恢复耗时约 <strong>252s</strong>，且吞吐恢复至原水平。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：① <strong>Partial Response Pool 的可扩展性与状态边界</strong>：把全集群 1,024 卡正在生成的轨迹 token 实时流式写入一个“独立 CPU 进程”的 Partial Response Pool，论文没有给出该单点 CPU 进程的网络/内存吞吐压力测试；更关键的是，对于多轮 Agentic 任务（如 SWE-Bench），Partial Response Pool <strong>只存 token 序列和统计量</strong>，根本没存外部沙箱的文件系统/进程状态——一旦 Rollout 重定向到另一台健康机器，纯靠 token 历史如何接续一个有状态容器会话？论文完全没提。② <strong>故障重定向的版本匹配约束</strong>：§3.3 提到中断轨迹只能重定向到“拥有相同权重版本”的健康 Rollout，如果恰好没有同版本健康副本，就只能等待新机器拉起并从 checkpoint 加载旧权重，这在长尾极少副本持有旧版本时会拉长恢复时间。</li>
+<li><span class="tag tag-link">衔接下一节</span>：顶层架构定型后，§4 深入展开最核心的底层通信工程——CPU Relay 分层权重同步与 RDMA 链式流水线广播。</li>
+</ul>
+<h4 id="sec-21-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li>架构组件：<strong>4 大核心模块</strong>（Rollout Module / Data Module / Relay Workers / Trainer）、<strong>3 个数据池</strong>（Prompt Pool / Partial Response Pool / Experience Buffer）、<strong>8 步连续异步工作流</strong>（Figure 5）。</li>
+</ul>
+<h4 id="sec-22-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>colocated</strong>（共置 / 同卡部署）：多个模型或进程部署在同一组 GPU 上分时复用显存与算力。</li>
+<li><strong>elasticity</strong>（弹性扩缩容）：在不停机的前提下动态增删计算节点的能力。</li>
+<li><strong>heartbeat-based failover</strong>（基于心跳的故障转移）：通过周期性心跳探活发现宕机节点并自动切换至健康节点的机制。</li>
+<li><strong>time-sharing manner</strong>（分时复用方式）：多个模型（如 Actor/Critic/Ref）在同一批 GPU 上按阶段串行切换执行。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-23-4-asynchronous-weight-synchronizatio" class="heading-l3">§4 Asynchronous Weight Synchronization Using Relay Workers（🔥 重点精读）</h3>
+<h4 id="sec-24-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Storage-based weight distribution fails at LLM scale</strong>: Profiling a 32B model reveals that serializing a single 4GB shard takes ~8s and standard TCP transfer adds 10–20s per rollout, alongside severe contention when many replicas pull concurrently.</li>
+<li><strong>Host-memory CPU relays eliminate GPU contention</strong>: Placing one relay worker process in the underutilized host CPU memory of each rollout node avoids both extra HBM buffering and NCCL SM contention on GPUs.</li>
+<li><strong>Hierarchical Master + Chain-Pipelined RDMA Broadcast</strong>: The actor pushes updated weights once to a single Master Relay (constant stall time: 0.64s for 32B, 1.40s for 72B) and resumes training immediately; the Master Relay reshards weights and pipelines chunks down a logical RDMA chain via UCX, reaching 127 relays for a 72B model in &lt;1.6s.</li>
+<li><strong>On-demand PCIe pulls and <span class="math-inline">\(O(1)\)</span> chain recovery</strong>: Rollouts pull weights locally from their colocated relay via pinned CPU shared memory over PCIe anytime, while a communication scheduler repairs any failed relay node in the broadcast chain in <span class="math-inline">\(O(1)\)</span> time (&lt;1s) without stalling training.</li>
+</ol>
+<h4 id="sec-25-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§4 是整篇论文<strong>工程含金量最高</strong>的一节，直接回答了一个在 Ray + <code>verl</code> 落地异步 RL 时绕不开的难题：“Actor 算完新权重了，怎么高效发给几百个正在各跑各的 vLLM Rollout，既不卡 Trainer，又不爆 GPU 显存，还不怕 NCCL 死锁？”</p>
+<ul>
+<li>传统做法分两派，都不行：<strong>存盘/Redis 派</strong>（SRL / OpenAI-Five）对几十 GB 的 LLM 权重序列化 + TCP 拷贝太慢（32B 单片 4GB 序列化就要 8s，TCP 再加 10–20s）；<strong>GPU-direct NCCL 派</strong>（<code>verl</code> / AReaL）需要全员同步或在 HBM 里留双份权重缓冲区，不仅吃光 KVCache 空间，而且 NCCL 只要死一台机器整个通信组就炸。</li>
+<li>Laminar 的解法极其干净：<strong>吃透 Rollout 机器上闲置的大容量 Host CPU 内存 + RDMA 网卡</strong>：</li>
+</ul>
+<ol>
+<li><strong>Actor → Master Relay（单点快卸）</strong>：Actor 只把权重发给唯一一个 Master Relay（CPU 内存），发完立刻继续训下一个 batch。因此 Actor 停顿时间与 Rollout 数量彻底无关（32B 仅 <strong>0.64s</strong>，72B 仅 <strong>1.40s</strong>）。Master Relay 顺手把 FSDP/DDP 分片拼接并 <strong>Reshard</strong> 成 Rollout 需要的 TP 格式。</li>
+<li><strong>Master Relay → 所有 Host Relay（UCX RDMA 链式流水广播）</strong>：把权重切成 <span class="math-inline">\(k\)</span> 块（chunk），沿着机器链一条流水线传递。由 Appendix D 的推导可知，当模型体积 <span class="math-inline">\(M\)</span> 很大且 RDMA 启动延迟 <span class="math-inline">\(T_{\text{start}}\)</span> 为微秒级时，总广播时间几乎只由单链路带宽项 <span class="math-inline">\(M T_{\text{byte}}\)</span> 决定，与节点数 <span class="math-inline">\(p\)</span> 基本无关——72B 模型发给 127 台机器不到 <strong>1.6s</strong>！</li>
+<li><strong>Host Relay → 本地 Rollout GPU（PCIe 共享内存按需拉取）</strong>：Rollout 啥时候跑完手头批次，啥时候直接从同机 pinned CPU 共享内存走 PCIe 拉最新权重，不等全局、不抢别人 SM。</li>
+<li><strong>故障自愈（Figure 7）</strong>：用 UCX 替代 NCCL 后，任意一台 Relay 挂了，Rollout Manager 里的通信调度器直接把链表上前后两个健康节点一接，<strong><span class="math-inline">\(O(1)\)</span> 时间（&lt;1s）</strong>重建广播链；Master 挂了就选个新 Master 并把新 IP 通知 Trainer。</li>
+</ol>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：分层 CPU Relay 实现了“零额外 GPU 显存开销、常数级 Actor 停顿、近常数级千卡广播延迟、亚秒级故障自愈”的任意时刻异步权重同步。</li>
+<li><span class="tag tag-proven">实验证明的</span>：§8.3（Figure 14）与 Appendix D（Figure 18）证实 32B/72B 的 Actor 停顿分别为 <strong>0.64s / 1.40s</strong>，72B 广播 127 节点 <strong>&lt;1.6s</strong>，Rollout 等待时间比 NCCL 全局同步平均降 <strong>37%</strong>、最优降 <strong>47%</strong>。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：① <strong>Master Relay 的 CPU 内存与 Reshard 瓶颈</strong>：所有 Trainer 分片都汇聚到单台 Master Relay 上做 Concat + Reshard（72B BF16 权重约 144 GB，加上中间拼接缓冲可能需要 &gt;300 GB 主机内存），论文未披露 Master Relay 单机的 CPU 内存峰值占用与 Reshard 具体耗时（只说 Rollout 拉取不用等 Reshard 完成，但如果 Trainer 更新很快，Master Relay CPU 算力/内存带宽是否会成为新瓶颈？）。② <strong>网络与硬件前提</strong>：小于 1.6s 的广播高度依赖测试床高达 <strong><span class="math-inline">\(8 \times 400\text{ Gbps}\)</span> RDMA</strong> 的顶级机间带宽；若换成普通云上单口 100/200 Gbps 或以太网 TCP 集群，链式广播的 <span class="math-inline">\(M T_{\text{byte}}\)</span> 项会按比例放大 10–30×。③ <strong>多版本保留策略</strong>：§4 只说 Relay 保存“最新权重”，但如果新机器拉起需要补跑旧版本长尾轨迹，§3.3 提到需要回退去读 Actor checkpoint 文件，Relay 本身似乎不缓存历史多版本。</li>
+<li><span class="tag tag-link">衔接下一节</span>：Relay 解决了“权重随时可拉”的问题，但个别 Rollout 还是会被一两条超长尾轨迹拖死、根本没机会去拉新权重——这就是 §5 动态重打包要解决的核心痛点。</li>
+</ul>
+<h4 id="sec-26-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li>存储方案 Profiling（32B 模型）：序列化单个 <strong>4GB</strong> 分片耗时 <strong>~8s</strong>，TCP 传输额外增加 <strong>10–20s</strong>。</li>
+<li>分层 Relay 实测性能：Actor 停顿 <strong>0.64s</strong>（32B）/ <strong>1.40s</strong>（72B）；72B 广播至 <strong>127</strong> 个 Relay 耗时 <strong>&lt; 1.6s</strong>；链式故障修复 <strong><span class="math-inline">\(O(1)\)</span>（&lt; 1s）</strong>。</li>
+<li><strong>链式流水线广播延迟公式（Appendix D, Eq. 1）</strong>：</li>
+</ul>
+<div class="math-block">\[
+T(p, k) = (p + k - 2)\left(\frac{M}{k} T_{\text{byte}} + T_{\text{start}}\right) = M T_{\text{byte}} + (p - 2) T_{\text{start}} + k T_{\text{start}} + \frac{(p - 2) M}{k} T_{\text{byte}}
+\]</div>
+<p>令 <span class="math-inline">\(\frac{\partial T}{\partial k} = 0\)</span> 得最优分块数与最小总延迟：</p>
+<div class="math-block">\[
+k^* = \sqrt{\frac{(p - 2) M T_{\text{byte}}}{T_{\text{start}}}}, \qquad T^*(p) = \underbrace{M T_{\text{byte}}}_{\text{带宽项}} + \underbrace{(p - 2) T_{\text{start}}}_{\text{延迟项}} + \underbrace{2\sqrt{(p - 2) M T_{\text{byte}} T_{\text{start}}}}_{\text{流水项}}
+\]</div>
+<ul>
+<li><span class="math-inline">\(p\)</span>：链上总节点数（Master + 其余 Relay）；<span class="math-inline">\(k\)</span>：权重切分块数；</li>
+<li><span class="math-inline">\(M\)</span>：模型权重总字节数（如 70B BF16 约 140 GB）；</li>
+<li><span class="math-inline">\(T_{\text{byte}} = 1 / \text{Bandwidth}\)</span>：每字节传输时间；<span class="math-inline">\(T_{\text{start}}\)</span>：单次消息启动延迟（RDMA 为微秒级，如 <span class="math-inline">\(5\,\mu\text{s}\)</span>，即使 <span class="math-inline">\(p=2000\)</span> 延迟项也仅 <span class="math-inline">\(10\text{ ms}\)</span>）。</li>
+</ul>
+<h4 id="sec-27-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>reshard</strong>（重分片）：将模型参数从训练侧并行切分（如 FSDP/PP）重新切分为推理侧布局（如 TP）。</li>
+<li><strong>chain-based pipelined broadcast</strong>（链式流水线广播）：将大数据切块后沿逻辑节点链流水传递，使各跳通信重叠的广播算法。</li>
+<li><strong>pinned CPU shared memory</strong>（锁页 CPU 共享内存）：不被操作系统换出到磁盘的进程间共享内存，支持高速 PCIe DMA 拷入 GPU。</li>
+<li><strong>single point of contention</strong>（单点争用瓶颈）：多客户端同时访问同一中心节点导致的带宽/锁竞争退化。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-28-5-bubble-elimination-in-long-tail-tr" class="heading-l3">§5 Bubble Elimination in Long-tail Trajectory Generation（🔥 重点精读）</h3>
+<h4 id="sec-29-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Version-grouped trajectory consolidation</strong>: To preserve single-policy consistency within each trajectory, Laminar groups rollouts by their active weight version before repacking unfinished long-tail trajectories onto fewer replicas within the same group.</li>
+<li><strong>Dual-trigger scheduling</strong>: Repacking is triggered both periodically (e.g., every 5s) to catch emerging stragglers and immediately after each global actor weight update to rapidly free replicas for fresh on-policy generation.</li>
+<li><strong>Profiling-free idleness detection via KVCache lifecycle</strong>: Observing that KVCache utilization plateaus near a natural ceiling <span class="math-inline">\(C_{\max}\)</span> (e.g., 99%) while waiting requests refill slots and drops only when the waiting queue empties, Laminar detects underutilized rollouts in their ramp-down phase without workload-specific offline profiling.</li>
+<li><strong>Best-Fit bin packing with roofline guardrails (Algorithm 1)</strong>: Modeling underutilized rollouts as items/bins, Algorithm 1 sorts candidates by ascending KVCache footprint and greedily packs sources into the most densely utilizable destinations bounded by both <span class="math-inline">\(C_{\max}\)</span> and a roofline batch limit <span class="math-inline">\(B\)</span>, running in <span class="math-inline">\(O(|S|^2)\)</span> time.</li>
+</ol>
+<h4 id="sec-30-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果说 §4 是“修高速公路”，§5 就是“拼车调度”。即便有了异步 Relay，每个 Rollout 批次里只要混进 2 条 16K 长尾轨迹，这台 GPU 在后半程就得空着 90% 的 KVCache 陪跑，既浪费卡又拖慢它更新最新权重的时机。 Laminar 的 <strong>Dynamic Repack</strong> 设计非常巧妙，抓住了三个工程痛点：</p>
+<ol>
+<li><strong>怎么不破坏“单轨迹同权重”？</strong>——先按 Rollout 当前持有的权重版本号分组（Figure 8），<strong>只在同版本组内拼车</strong>！这样拼过去之后依然用同一版权重继续 decode，绝不引入 AReaL 那种 mixed-version 偏差。</li>
+<li><strong>怎么不用离线 Profiling 就能精准识别“空转长尾卡”？</strong>——看 <strong>KVCache 利用率生命周期</strong>（Figure 9）。在 vLLM 持续批处理（Continuous Batching）里，只要等待队列里还有轨迹，有请求结束就会立刻补位，KVCache 占用会死死顶在天花板 <span class="math-inline">\(C_{\max}\)</span>（~99%）；<strong>一旦等待队列空了、只剩长尾在跑，KVCache 占用率就会开始单调下滑（ramp-down）</strong>。抓住这个“非递增且低于 <span class="math-inline">\(C_{\max}\)</span>”的物理拐点，零离线 profiling 就能跨任务通用地抓出所有欠载卡！</li>
+<li><strong>怎么决定谁迁给谁（Algorithm 1）？</strong>——把它建模成一维装箱问题（Best-Fit Bin Packing），但加了<strong>双保险约束</strong>：既不能撑爆显存（总 KVCache <span class="math-inline">\(\le C_{\max}\)</span>），也不能超过 Roofline 批大小上限 <span class="math-inline">\(B\)</span>（一旦超过 <span class="math-inline">\(B\)</span>，Decode 从 memory-bound 变成 compute-bound，单步延迟会飙升）。算法先把欠载卡按 <span class="math-inline">\(C_{\text{used}}\)</span> <strong>从小到大排序</strong>（优先把最空、最好搬的卡腾出来去拉新权重），再为每个源卡找一个<strong>塞完后最满（argmax）但合法</strong>的目标卡，把大块空余留给大负载，时间复杂度仅 <span class="math-inline">\(O(|S|^2)\)</span>。</li>
+</ol>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：基于 KVCache 拐点监控的 Best-Fit 动态重打包无需任务级离线调参，能最大化释放长尾 GPU 去拉取最新权重，在几乎不增加生成延迟的前提下显著提升吞吐并降低系统陈旧度。</li>
+<li><span class="tag tag-proven">实验证明的</span>：§8.4（Table 1 &amp; Figure 16）在 32B / 128 GPU 上实测开启 Repack 后，生成吞吐提升 <strong>26%</strong>，平均 KVCache 利用率从 <strong>71.6%</strong> 提至 <strong>82.2%</strong>（相对提升 <strong>14.8%</strong>），单次 Repack 开销仅 <strong>0.69s</strong>，且轨迹平均/最大延迟几乎不变（290s/828s vs 296s/826s）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：① <strong>轨迹迁移的实际物理机制未展开</strong>：Algorithm 1 决定把源卡 <span class="math-inline">\(s\)</span> 的未完成轨迹迁到目标卡 <span class="math-inline">\(d^*\)</span> 后，目标卡究竟是<strong>直接通过 RDMA 迁 KVCache（类似 Llumnix / Mooncake）</strong>，还是<strong>只迁 token 历史然后在目标卡上做一次 re-prefill</strong>？论文 §5 和 §7 都没有明确交代迁移实现细节——虽然 Table 1 显示开销仅 <strong>0.69s</strong>，但如果长尾轨迹已经生成到 12K tokens 且多条同时迁移，re-prefill 与 KV 迁移的带宽/显存代价差异巨大，这是工程复现时最需要核实的一点。② <strong>多轮有状态环境中的“静默空转”盲区</strong>：Algorithm 1 依赖“KVCache 利用率下滑”判断空转，但在多轮 Agentic 任务中，如果大量轨迹正阻塞在外部容器沙箱执行中（GPU 上没在 decode，但 KV 还占着或已被 swap），单看 GPU KVCache 曲线无法区分“真长尾”和“沙箱排队卡顿”，且跨机重打包轨迹时完全未考虑沙箱的网络/节点亲和性。③ <strong>动态增长预留（Headroom）问题</strong>：<code>CanFit</code> 只检查当前瞬时的 <span class="math-inline">\(C_{\text{load}} + s.C_{\text{used}} \le C_{\max}\)</span>，但这些都是<strong>未完成的长尾轨迹</strong>，合并到目标卡后还会继续吐新 token，KVCache 还会继续涨——如果刚好顶到 99% <span class="math-inline">\(C_{\max}\)</span>，后续是否会触发 vLLM 的 preemption（抢占换出）？论文没有讨论留多少安全余量。</li>
+<li><span class="tag tag-link">衔接下一节</span>：有了 §4 的异步权重同步和 §5 的长尾重打包，Laminar 跑出了真正的轨迹级异步；接下来 §6 简要分析这种完全不设硬阈值 <span class="math-inline">\(k\)</span> 的机制下，轨迹陈旧度究竟会演化成什么样。</li>
+</ul>
+<h4 id="sec-31-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li>触发周期：默认每 <strong>5 秒</strong>检查一次 + 每次 Trainer 完成全局 batch 权重更新后立即触发。</li>
+<li>KVCache 满载自然阈值：<span class="math-inline">\(C_{\max} \approx \mathbf{99\%}\)</span>。</li>
+<li><strong>Algorithm 1（Best-Fit Trajectory Consolidation）核心公式</strong>：</li>
+<li>候选欠载副本集合（处于 ramp-down 期且请求数未达 Roofline 上限）：</li>
+</ul>
+<div class="math-block">\[
+S = \left\{ r \in R \;\middle|\; r.C_{\text{used}} &lt; \min(C_{\max}, r.C_{\text{prev}}) \;\land\; r.N_{\text{reqs}} &lt; B \right\}
+\]</div>
+<ul>
+<li>可行性校验 <code>CanFit(d, s, P)</code>：</li>
+</ul>
+<div class="math-block">\[
+C_{\text{load}} + s.C_{\text{used}} \le C_{\max} \quad \land \quad N_{\text{load}} + s.N_{\text{reqs}} \le B
+\]</div>
+<p>其中 <span class="math-inline">\(C_{\text{load}} = d.C_{\text{used}} + \sum_{(s&#x27;, d&#x27;) \in P,\, d&#x27;=d} s&#x27;.C_{\text{used}}\)</span>，<span class="math-inline">\(N_{\text{load}} = d.N_{\text{reqs}} + \sum_{(s&#x27;, d&#x27;) \in P,\, d&#x27;=d} s&#x27;.N_{\text{reqs}}\)</span>。</p>
+<ul>
+<li>Best-Fit 目标选择（优先填满最接近上限的目标副本）：</li>
+</ul>
+<div class="math-block">\[
+d^* = \arg\max_{d \in D_s} \left( d.C_{\text{used}} + \sum_{(s&#x27;, d&#x27;) \in P,\, d&#x27;=d} s&#x27;.C_{\text{used}} \right)
+\]</div>
+<ul>
+<li>符号解释：<span class="math-inline">\(R\)</span> 为同权重版本的 Rollout 副本集合；<span class="math-inline">\(C_{\text{used}}, C_{\text{prev}}\)</span> 为当前与上一周期的 KVCache 利用率；<span class="math-inline">\(N_{\text{reqs}}\)</span> 为当前活跃轨迹数；<span class="math-inline">\(B\)</span> 为 Roofline 模型确定的 memory-bound 批大小上限；<span class="math-inline">\(P\)</span> 为已生成的 <code>(source, destination)</code> 迁移计划；算法复杂度 <span class="math-inline">\(O(|S|^2)\)</span>。</li>
+</ul>
+<h4 id="sec-32-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>straggler</strong>（掉队者 / 长尾慢节点）：批次中最后完成、拖慢整体进度的少数长尾任务或副本。</li>
+<li><strong>ramp-down phase</strong>（衰减期 / 下降阶段）：等待队列清空后，KVCache 占用率从峰值持续回落的阶段。</li>
+<li><strong>roofline model</strong>（屋顶线模型）：刻画算子处于内存带宽受限还是算力受限的性能边界模型，用于确定最大无损并行 batch size <span class="math-inline">\(B\)</span>。</li>
+<li><strong>bin packing</strong>（装箱问题）：将多个不同大小的物品装入尽可能少的定容箱子中的经典组合优化问题（此处用 Best-Fit 启发式）。</li>
+<li><strong>headroom</strong>（余量 / 富余容量）：目标副本距离显存阈值 <span class="math-inline">\(C_{\max}\)</span> 或批上限 <span class="math-inline">\(B\)</span> 剩余的可容纳空间。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-33-6-trajectory-level-asynchrony-analys" class="heading-l3">§6 Trajectory-level Asynchrony Analysis（扫读）</h3>
+<ul>
+<li><strong>核心总结</strong>：Laminar 定义每条轨迹的<strong>固有陈旧度（Inherent Staleness）</strong>为 <span class="math-inline">\(M - K\)</span>（用版本 <span class="math-inline">\(K\)</span> 生成，完成时 Actor 已更新到版本 <span class="math-inline">\(M\)</span>），它由系统动态自然涌现，无需人工调优静态陈旧度阈值 <span class="math-inline">\(k\)</span>。由于异步权重拉取和 Repack 持续及时释放副本，7B/64 卡连续 8 小时训练实测（Figure 10）固有陈旧度自然稳定在 <strong>&lt; 3</strong>（全实验最大观测值为 <strong>4</strong>）；作者同时指出 Experience Buffer 的优先级采样属于正交的后续研究方向。</li>
+<li><span class="tag tag-link">衔接下一节</span>：分析完异步特性后，§7 简短交代基于 <code>verl</code> + Ray + UCX 的代码实现规模与工程栈。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-34-7-implementation-扫读" class="heading-l3">§7 Implementation（扫读）</h3>
+<ul>
+<li><strong>核心总结</strong>：Laminar 总计仅约 <strong>11k LoC Python</strong>：其中解耦 Trainer/Rollout 框架基于 <code>verl</code> 改写约 <strong>3.8k LoC</strong>（模块间通过 Ray RPC 通信，Partial Response Pool 存活跃轨迹 token 与统计量），Relay Workers 约 <strong>1k LoC</strong>（同机用 pinned CPU 共享内存走 PCIe，跨机用 UCX 实现容错链式 RDMA 广播），Rollout Manager 与 Repack 机制约 <strong>1.6k LoC</strong>。</li>
+<li><span class="tag tag-link">衔接下一节</span>：工程栈交代完毕，§8 在最高 1,024 张 H800 上对吞吐、收敛、同步开销、Repack 消融与容错恢复进行全面评测。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-35-8-evaluation-重点精读" class="heading-l3">§8 Evaluation（🔥 重点精读）</h3>
+<h4 id="sec-36-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Substantial end-to-end throughput and strong-scaling gains</strong>: Across Qwen2.5 7B/32B/72B up to 1,024 H800 GPUs on DAPO-Math-17k, Laminar averages 2.56× (up to 5.49×) faster than colocated <code>verl</code> and 1.39× (up to 1.81×) faster than AReaL, achieving 53.7% average strong-scaling efficiency (up to 68.2% on 32B) versus 33.6% for the best baseline.</li>
+<li><strong>Faster wall-clock convergence without mixed-version bias</strong>: On 7B (32 GPUs) and 32B (128 GPUs), Laminar reaches target reward 1.77× and 1.59× faster than on-policy <code>verl</code>, outperforming AReaL whose partial-rollout mixed-policy trajectories slow convergence despite Decoupled PPO.</li>
+<li><strong>Low-overhead hierarchical weight sync</strong>: From 64 to 1,024 GPUs, CPU Relay cuts rollout weight-sync waiting time by up to 37% (mean) and 47% (best-case) compared to GPU-direct NCCL global sync, while keeping actor stall time constant at 0.64s (32B) and 1.40s (72B).</li>
+<li><strong>High-ROI dynamic repacking and non-disruptive recovery</strong>: On 32B (128 GPUs), dynamic repacking lifts generation throughput by 26% and average KVCache utilization from 71.6% to 82.2% with only 0.69s overhead and no latency penalty; killing a rollout node recovers in ~252s without halting training.</li>
+</ol>
+<h4 id="sec-37-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§8 的实验规模非常扎实（128 机 / 1,024 张 H800-80GB，NVLink 400GB/s，机间 <span class="math-inline">\(8 \times 400\text{ Gbps}\)</span>），基线设置也相对克制——除了直接跑 <code>verl</code> v0.5.0 和 AReaL v0.3.0，作者还专门在 <code>verl</code> 上自己复现了 One-step Staleness 和 Stream Generation 以消除底层引擎差异（但注意 AReaL 用的是 SGLang + Megatron-LM，其余全是 vLLM 0.9.0 + FSDP/Ulysses SP）。 从系统结果看，Laminar 赢在<strong>两层正反馈</strong>：第一层是“去全局锁步 + Repack”直接把 Rollout 吞吐抬高；第二层更有意思（见 Appendix Table 2）——正因为每张 Rollout 卡的产出变高了，在固定总卡数（Strong Scaling，全局 batch 固定 8,192）下，Laminar 可以把<strong>更多 GPU 分给 Trainer</strong>（例如 72B 1,024 卡时，One-step/Stream 只能分 256 卡训练 + 768 卡生成，而 Laminar 可以配到 <strong>768 卡训练 + 256 卡生成</strong>！），从而把整机端到端吞吐顶上去。</p>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">xychart-beta
+    title &quot;Math Task Throughput Speedup vs. verl (Avg Bar vs. Peak Line, Sec 8.1)&quot;
+    x-axis [&quot;verl (Sync)&quot;, &quot;One-step Async&quot;, &quot;Stream Gen&quot;, &quot;AReaL (Partial)&quot;, &quot;Laminar&quot;]
+    y-axis &quot;Relative Throughput (x over verl)&quot; 0 --&gt; 6
+    bar [1.00, 1.29, 1.33, 1.84, 2.56]
+    line [1.00, 1.34, 1.35, 3.03, 5.49]</pre></div></div>
+<blockquote class="callout">
+<p>图注：柱状为数学任务全规模<strong>平均相对吞吐</strong>（由 §8.1 原文平均加速比 2.56× / 1.98× / 1.93× / 1.39× 统一以 <code>verl</code> = 1.00× 归一化推算）；折线为<strong>峰值相对吞吐</strong>（由 §8.1 峰值加速比 5.49× / 4.09× / 4.06× / 1.81× 归一化推算）。</p>
+</blockquote>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：Laminar 在单轮数学和多轮工具任务上都实现了近线性千卡扩展、最快墙钟收敛、极低同步开销与不停机故障恢复。</li>
+<li><span class="tag tag-proven">实验证明的</span>：千卡规模（256/512/1024 卡）的 Strong Scaling 优势非常硬核（最大规模平均加速 <strong>3.34×</strong>，强扩展效率 <strong>53.7%</strong> vs 基线最高 <strong>33.6%</strong>）；§8.2 的收敛曲线也实打实跑了 40 小时墙钟时间，验证了最大观测陈旧度 4 下无收敛退化；Table 1 的 Repack 消融数据（+26% 吞吐、0.69s 开销、延迟不涨）非常有说服力。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：① <strong>多轮工具评测严重偏轻</strong>：Figure 12 的多轮实验只测了 <strong>7B ReTool</strong>（最多 <strong>8 次</strong>代码调用，本质还是数学题带 Python 解释器），且<strong>没有包含 AReaL 基线</strong>，也没有做多轮任务的收敛曲线对比和重容器（如 40+ 轮 SWE-Bench）评测。② <strong>吞吐实验并非完整训练</strong>：§8.1 吞吐仅取 10 轮 warm-up 后的 <strong>5 轮迭代均值</strong>，且用的是不同中间 checkpoint，未展示长程训练中响应长度剧烈漂移时，固定 Train/Rollout 卡数配比（Table 2）失衡后的应对策略（Laminar 并未实现 Train↔Rollout 动态扩缩容切换）。③ <strong>AReaL 对比的引擎混杂因素</strong>：AReaL 使用 SGLang + Megatron-LM，且在吞吐实验中陈旧度设为 <span class="math-inline">\(\infty\)</span>、收敛实验中改为 4 并使用 Decoupled PPO（lr=2e-5 vs Laminar 的 GRPO lr=1e-6），框架底层差异与超参差异混在了一起。④ <strong>小集群收益收敛</strong>：在 <span class="math-inline">\(\le 64\)</span> 卡规模下（Appendix B），平均加速比只有 <strong>1.41×</strong>，说明如果你手里只有 8–32 张卡，引入完整 Disaggregated + Relay 的边际收益远不如千卡集群震撼。</li>
+<li><span class="tag tag-link">衔接下一节</span>：实验全面验证完毕后，§9 将 Laminar 放回 LLM RL 框架与容错训练的学术谱系中做横向定位，§10 总结全文。</li>
+</ul>
+<h4 id="sec-38-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>端到端吞吐（§8.1，Figure 11 &amp; 12）</strong>：</li>
+<li>单轮数学：相对 <code>verl</code> 平均 <strong>2.56×</strong>（最高 <strong>5.49×</strong>，Fig 11a 标 5.48×）、相对 One-step 平均 <strong>1.98×</strong>（最高 <strong>4.09×</strong>）、相对 Stream 平均 <strong>1.93×</strong>（最高 <strong>4.06×</strong>）、相对 AReaL 平均 <strong>1.39×</strong>（最高 <strong>1.81×</strong>）。</li>
+<li>多轮工具（7B ReTool，≤8 次调用）：相对所有基线平均 <strong>2.62×</strong>（1.21×–5.42×）。</li>
+<li>最大集群规模平均加速：<strong>3.34×</strong>；小集群（<span class="math-inline">\(\le 64\)</span> 卡）平均加速：<strong>1.41×</strong>（Appendix B）。</li>
+<li><strong>强扩展效率（Strong Scaling Efficiency）公式</strong>：</li>
+</ul>
+<div class="math-block">\[
+\text{Scaling Efficiency} = \frac{\text{Throughput}_{\max} / \text{Throughput}_{\min}}{\text{GPUs}_{\max} / \text{GPUs}_{\min}}
+\]</div>
+<ul>
+<li>数学任务：Laminar <strong>53.7%</strong>（32B 最高 <strong>68.2%</strong>）vs 最佳基线 AReaL <strong>33.6%</strong>（最高 39.2%）。</li>
+<li>工具调用：Laminar <strong>46.5%</strong> vs 最佳基线 Stream <strong>12.9%</strong>。</li>
+<li><strong>收敛速度（§8.2，Figure 13）</strong>：7B（32 GPU）快 <strong>1.77×</strong>，32B（128 GPU）快 <strong>1.59×</strong>（均对比最优基线 <code>verl</code>）。</li>
+<li><strong>同步与 Repack 消融（§8.3–§8.5）</strong>：Rollout 等待降 <strong>37%</strong>（均值）/ <strong>47%</strong>（最优）；Actor 停顿 <strong>0.64s</strong>（32B）/ <strong>1.40s</strong>（72B）；Repack 吞吐 <strong>+26%</strong>、KVCache 利用率 <strong>71.6% → 82.2%</strong>（+14.8% 相对提升）、开销 <strong>0.69s</strong>；Rollout 整机宕机恢复 <strong>~252s</strong>。</li>
+</ul>
+<h4 id="sec-39-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>strong scaling</strong>（强扩展）：保持全局工作量（此处为 global batch size = 8,192）不变，不断增加 GPU 数量测试吞吐扩展效率。</li>
+<li><strong>wall-clock time</strong>（墙钟时间）：真实流逝的物理时间（区别于迭代步数），是衡量系统吞吐与算法收敛综合效率的金标准。</li>
+<li><strong>disaggregated placement</strong>（分离式部署）：将 Trainer 和 Rollout 部署在彼此独立的 GPU 组上并行流水执行（与 colocated 相对）。</li>
+<li><strong>warm-up iterations</strong>（预热迭代）：正式采集性能指标前先跑的若干轮（本文为 10 轮），用于消除冷启动与 JIT 编译噪声。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-40-9-related-work-10-conclusion-扫读" class="heading-l3">§9 Related Work &amp; §10 Conclusion（扫读）</h3>
+<ul>
+<li><strong>§9 核心总结</strong>：从三路梳理相关工作——① LLM RL 框架（同步的 HybridFlow/<code>verl</code>、OpenRLHF、RLHFuse 等；异步的 StreamRL、AReaL、LlamaRL、AsyncFlow 等），强调 Laminar 是首个以轨迹级异步消除全局同步与 mixed-version 偏差的系统；② 传统异步深度 RL（IMPALA、OpenAI Five、AlphaStar）针对小模型设计，不适配 LLM 显存与推理特征；③ 容错训练基础设施（MegaScale、ByteCheckpoint、Aegis 等）与 Laminar 的广播链自愈、Trainer checkpoint 恢复互补。</li>
+<li><strong>§10 核心总结</strong>：重申 Laminar 通过“轨迹级异步 + 分层 CPU Relay + 在线动态重打包”三大支柱，在不破坏单轨迹权重一致性的前提下打破了千卡 RL 后训练的长尾扩展瓶颈。</li>
+<li><strong>衔接 Appendices</strong>：正文结束后，Appendices A–D 补充了超参表、小集群 vs 大集群收益剖析、Partial Rollout 偏差讨论以及链式广播的严格数学证明。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-41-appendices-a-d-扫读-重点关注-appendix-b" class="heading-l3">Appendices A–D（扫读，重点关注 Appendix B）</h3>
+<ul>
+<li><strong>Appendix A（实验细节）</strong>：给出各模型响应长度分布（Figure 17）、完整的 Train/Rollout GPU 分配表（Table 2，可见 Laminar 在 72B 1024 卡时能分出 768 卡给 Trainer，而 Stream/One-step 只能分 256 卡）及收敛超参（Table 3，异步系统为稳定 off-policy 训练将 mini-batch size 从 512 提至 2,048，采用 FIFO 采样）。</li>
+<li><strong>Appendix B（小集群 vs 大集群收益分析 — 必看数字）</strong>：在 <strong><span class="math-inline">\(\le 64\)</span> GPU</strong> 的小集群上，Laminar 相对所有基线平均仅加速 <strong>1.41×</strong>（远低于最大规模的 <strong>3.34×</strong>）。原因是模型并行度（FSDP/TP）占用了刚性卡数，限制了 Train/Rollout 的灵活配比，此时收益主要来自消除长尾气泡；而规模越大，基线越受全局同步与 AReaL 重算拖累，且 Repack 可调度的副本越多，Laminar 优势才彻底拉开。</li>
+<li><strong>Appendix C &amp; D（讨论与证明）</strong>：Appendix C 指出 Partial Rollout 的 mixed-version 数量随序列长度和更新频率线性增长，会污染无 Critic 算法（GRPO）的同组优势估计，并呼吁未来探索 LLM 场景下的优先级经验采样；Appendix D 严格推导了链式流水线广播延迟公式（已在 §4 列出）并给出 Figure 18 实测验证。</li>
+</ul>
+<hr class="section-divider">
+<h2 id="step-2" class="heading-l2" data-step="2">第 2 步：输出与复盘</h2>
+<h3 id="sec-43-1-takeaway-ai-infra-视角" class="heading-l3">1. Takeaway（AI Infra 视角）</h3>
+<ol>
+<li><strong>轨迹级异步（Trajectory-level Asynchrony）是当前大规模 RL Post-Training 的甜点区</strong>：相比同步 colocated 消除了全局长尾气泡，相比 Partial Rollout（AReaL）保住了单条轨迹的权重一致性与免 re-prefill 优势，让陈旧度自然收敛在 0–4，工程复杂度（~11k LoC）也远低于重写底层推理引擎。</li>
+<li><strong>用“闲置 Host CPU 内存 + RDMA 链式广播”解耦参数平面，是极具复用价值的 Infra 范式</strong>：把权重分发从 GPU-direct NCCL 剥离到 CPU 侧 UCX，一箭三雕地解决了 HBM 缓冲争抢、SM 抢占和 NCCL 缺容错三大顽疾。</li>
+<li><strong>用物理瓶颈指标替代离线 Profiling</strong>：Algorithm 1 用 KVCache 利用率 ramp-down 拐点 + Roofline 批上限 <span class="math-inline">\(B\)</span> 做在线 Best-Fit 装箱，体现了顶级系统论文“找对第一性原理信号，算法就能极简高效”的设计美学。</li>
+</ol>
+<h3 id="sec-44-2-我能用上什么-针对当前-k8s-ray-verl-skyrl-age" class="heading-l3">2. 我能用上什么（针对当前 K8s + Ray + <code>verl</code>/SkyRL Agentic RL 项目）</h3>
+<ol>
+<li><strong>短期直接借鉴（工程改造）</strong>：</li>
+</ol>
+<ul>
+<li>在现有 <code>verl</code> / SkyRL + Ray 栈中，如果要做异步化，优先参考 Laminar 的 <strong>CPU Relay + Pinned Shared Memory</strong> 思路（哪怕初期只有几十张卡、用单机/小链式 RDMA 或高速以太网），把权重同步从 NCCL 强同步里解耦出来，至少先把 Rollout 节点宕机导致全任务重启的痛点干掉。</li>
+<li>直接复用 <strong>KVCache ramp-down 监控指标</strong>（配合 vLLM metrics）作为你们调度器识别长尾 GPU 的零成本探针。</li>
+<li><strong>理性预期小集群收益</strong>：牢记 Appendix B 的 <strong>1.41×</strong>（<span class="math-inline">\(\le 64\)</span> 卡）结论——在中小卡数做验证时，不要指望单靠异步架构就跑出 5× 加速，核心价值在于长尾气泡消除与故障隔离。</li>
+</ul>
+<ol>
+<li><strong>中长期科研切入点（Laminar 留下的明显空白）</strong>：</li>
+</ol>
+<ul>
+<li>Laminar <strong>把多轮环境沙箱完全当成无状态黑盒 RPC</strong>，在 K8s + Ray 上跑真实 Agentic RL（如 SWE-Bench 40+ 轮重容器任务）时，会撞上两个它没解决的问题：<strong>① 跨机 Repack / 故障重定向时，有状态容器会话无法随 token 一起迁移；② 沙箱 CPU/IO 排队造成的“GPU 假空转”会误导纯 KVCache 驱动的 Repack 决策。</strong></li>
+<li>把 Laminar 的 <strong>Ray 侧 GPU 轨迹重打包</strong> 与 <strong>K8s 侧有状态容器池的亲和调度/热迁移/状态解耦</strong> 打通，是一个非常硬核且故事线极顺的跨层系统方向。</li>
+</ul>
+<h3 id="sec-45-3-面试说法-3-5-句地道英文-含局限性" class="heading-l3">3. 面试说法（3–5 句地道英文，含局限性）</h3>
+<blockquote class="callout">
+<p>Laminar is a EuroSys &#x27;26 asynchronous RL post-training framework built on <code>verl</code> and Ray that breaks the global weight-synchronization lockstep through trajectory-level asynchrony, allowing each trajectory to complete on a single consistent policy version. Its two core system innovations are a hierarchical host-memory CPU Relay tier using UCX chain-pipelined RDMA broadcast—which cuts 72B actor sync stalls to 1.4s and enables sub-second <span class="math-inline">\(O(1)\)</span> fault recovery—and an online Best-Fit dynamic repacking mechanism triggered by KVCache utilization ramp-down, boosting generation throughput by 26%. Scaling up to 1,024 H800 GPUs, it achieves up to 5.48× speedup over <code>verl</code> and 1.39× average speedup over AReaL while converging faster by avoiding mixed-version partial rollouts. However, its gains shrink to 1.41× on smaller clusters (<span class="math-inline">\(\le 64\)</span> GPUs), and it treats external tool environments as stateless black-box RPCs—leaving stateful container affinity, sandbox queuing, and cross-node state migration for long-horizon agentic tasks like SWE-Bench largely unaddressed.</p>
+</blockquote>
+<h3 id="sec-46-4-延伸阅读顺序-值得追的引用" class="heading-l3">4. 延伸阅读顺序 &amp; 值得追的引用</h3>
+<ul>
+<li><strong>推荐阅读顺序</strong>：</li>
+<li><strong>前置</strong>：<code>HybridFlow / verl</code>（EuroSys &#x27;25, [12]）→ 先吃透单/多控制器抽象与同步 colocated 架构。</li>
+<li><strong>本篇</strong>：<strong>Laminar</strong>（EuroSys &#x27;26）→ 掌握全解耦轨迹级异步、CPU Relay 与动态 Repack。</li>
+<li><strong>同期对比 &amp; 后续</strong>：<strong>AReaL</strong>（[18]，Partial Rollout 路线代表）&amp; <strong>StreamRL</strong>（[17]，Disaggregated Stream Generation）→ 对比不同异步范式的权衡；进一步向<strong>有状态沙箱/多轮 Agentic RL 系统</strong>（如 SkyRL [86]、rLLM [20] 及后续 K8s 沙箱调度论文）延伸。</li>
+<li><strong>最值得追的 3 篇原文引用</strong>：</li>
+</ul>
+<ol>
+<li><strong>[18] AReaL (2025)</strong>：Laminar 最强的异步基线，读它可以对比“Partial Rollout + Decoupled PPO”与“轨迹级异步 + Dynamic Repack”在系统开销与算法稳定性上的正面交锋。</li>
+<li><strong>[54] Llumnix (OSDI &#x27;24)</strong>：LLM 推理侧动态请求迁移与负载均衡的经典系统，对照看能补齐 Laminar §5 略去未讲的“长尾请求/KV 跨副本迁移”底层细节。</li>
+<li><strong>[60] ByteCheckpoint (NSDI &#x27;25)</strong>：同为字节 Seed + HKU 团队的容错与 Reshard 基础设施工作，与 Laminar §3.3/§4.2 的 Trainer 恢复及权重重分片一脉相承。</li>
+</ol>
+<h3 id="sec-47-5-总词汇表-14-个必掌握词-按重要性排序" class="heading-l3">5. 总词汇表（14 个必掌握词，按重要性排序）</h3>
+<div class="table-scroll"><table><thead><tr><th>术语 / 词汇</th><th>中文</th><th>文中语境 / 系统含义</th></tr></thead><tbody><tr><td><strong>trajectory-level asynchrony</strong></td><td>轨迹级异步</td><td>Laminar 核心范式：每条轨迹用单一权重独立完成并入池，打破全局同步锁步</td></tr><tr><td><strong>inherent staleness</strong></td><td>固有陈旧度</td><td><span class="math-inline">\(M - K\)</span>，轨迹完成时的 Actor 版本与生成版本之差，由系统动态自然决定</td></tr><tr><td><strong>partial rollout</strong></td><td>部分生成 / 分段回滚</td><td>AReaL 做法：同步点打断轨迹、换权重重算 KV 后继续生成，引入 mixed-version 偏差</td></tr><tr><td><strong>dynamic repacking</strong></td><td>动态重打包</td><td>将多个欠载长尾 Rollout 上的未完成轨迹合并到少数同版本目标副本上</td></tr><tr><td><strong>chain-based pipelined broadcast</strong></td><td>链式流水线广播</td><td>CPU Relay 间用 UCX RDMA 分块流水传递权重，延迟近似与节点数无关</td></tr><tr><td><strong>long-tail skewness</strong></td><td>长尾偏斜</td><td>响应长度（P99=10× 中位数）与环境延迟的极端分布不均，是 RL 气泡根源</td></tr><tr><td><strong>lockstep</strong></td><td>锁步 / 强同步</td><td>全局同步栅栏迫使所有 Rollout 等待最慢 straggler 的低效执行模式</td></tr><tr><td><strong>straggler</strong></td><td>掉队者 / 长尾慢副本</td><td>批次末尾仅剩少量长尾轨迹、拉低整机利用率的 Rollout 副本</td></tr><tr><td><strong>ramp-down phase</strong></td><td>衰减期 / 下降阶段</td><td>等待队列清空后 KVCache 利用率从 <span class="math-inline">\(C_{\max}\)</span> 回落的阶段，作为 Repack 触发信号</td></tr><tr><td><strong>roofline model</strong></td><td>屋顶线模型</td><td>用于界定 Decode 从 memory-bound 转为 compute-bound 的批大小上限 <span class="math-inline">\(B\)</span></td></tr><tr><td><strong>reshard</strong></td><td>重分片</td><td>Master Relay 将 Trainer 并行分片拼接并重切为 Rollout 所需的 TP 分片</td></tr><tr><td><strong>pinned CPU shared memory</strong></td><td>锁页 CPU 共享内存</td><td>Host Relay 与本地 Rollout GPU 之间高速 PCIe 拷贝权重的零争用通道</td></tr><tr><td><strong>strong scaling</strong></td><td>强扩展</td><td>固定全局 batch size（8,192）扩展 GPU 数量，检验系统去气泡与扩展效率</td></tr><tr><td><strong>disaggregated placement</strong></td><td>分离式部署</td><td>将 Trainer 与 Rollout 部署在不同 GPU 组上异步并行，区别于 colocated</td></tr></tbody></table></div>
+  </main>
+
+  <button class="toc-fab" onclick="toggleToc(true)" aria-label="打开目录">☰ 目录</button>
+  <div class="toc-backdrop" id="toc-backdrop" onclick="toggleToc(false)"></div>
+  <aside class="toc-drawer" id="toc-drawer" aria-label="文章目录">
+    <div class="toc-header">
+      <span>📑 精读目录</span>
+      <button class="ctrl-btn" onclick="toggleToc(false)">关闭</button>
+    </div>
+    <div class="toc-list" id="toc-list">
+      <a class="toc-item l2" href="#step-0">第 0 步：粗读定位报告</a>
+<a class="toc-item l3" href="#sec-3-1-一句话说清">1. 一句话说清</a>
+<a class="toc-item l3" href="#sec-4-2-keshav-5-个-c-自检">2. Keshav 5 个 C 自检</a>
+<a class="toc-item l3" href="#sec-5-3-论证链图">3. 论证链图</a>
+<a class="toc-item l3" href="#sec-6-4-论文骨架-严格按原文目录">4. 论文骨架（严格按原文目录）</a>
+<a class="toc-item l3" href="#sec-7-5-关键图表-阅读顺序-先看-figure-3-figure-5-fig">5. 关键图表（阅读顺序：先看 Figure 3 → Figure 5 → Figure 9 → Figure 11 &amp; 12）</a>
+<a class="toc-item l3" href="#step-1">6. 重点建议（第 1 步怎么分配精力）</a>
+<a class="toc-item l3" href="#sec-9-7-先修知识">7. 先修知识</a>
+<a class="toc-item l3" href="#sec-10-8-值不值得读-ai-infra-k8s-ray-视角">8. 值不值得读（AI Infra / K8s + Ray 视角）</a>
+<a class="toc-item l2" href="#step-1">第 1 步：分节精读</a>
+<a class="toc-item l3" href="#sec-12-1-introduction-扫读">§1 Introduction（扫读）</a>
+<a class="toc-item l3" href="#sec-13-2-background-and-motivation-重点精读">§2 Background and Motivation（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-18-3-fully-decoupled-architecture-desig">§3 Fully Decoupled Architecture Design（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-23-4-asynchronous-weight-synchronizatio">§4 Asynchronous Weight Synchronization Using Relay Workers（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-28-5-bubble-elimination-in-long-tail-tr">§5 Bubble Elimination in Long-tail Trajectory Generation（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-33-6-trajectory-level-asynchrony-analys">§6 Trajectory-level Asynchrony Analysis（扫读）</a>
+<a class="toc-item l3" href="#sec-34-7-implementation-扫读">§7 Implementation（扫读）</a>
+<a class="toc-item l3" href="#sec-35-8-evaluation-重点精读">§8 Evaluation（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-40-9-related-work-10-conclusion-扫读">§9 Related Work &amp; §10 Conclusion（扫读）</a>
+<a class="toc-item l3" href="#sec-41-appendices-a-d-扫读-重点关注-appendix-b">Appendices A–D（扫读，重点关注 Appendix B）</a>
+<a class="toc-item l2" href="#step-2">第 2 步：输出与复盘</a>
+<a class="toc-item l3" href="#sec-43-1-takeaway-ai-infra-视角">1. Takeaway（AI Infra 视角）</a>
+<a class="toc-item l3" href="#sec-44-2-我能用上什么-针对当前-k8s-ray-verl-skyrl-age">2. 我能用上什么（针对当前 K8s + Ray + `verl`/SkyRL Agentic RL 项目）</a>
+<a class="toc-item l3" href="#sec-45-3-面试说法-3-5-句地道英文-含局限性">3. 面试说法（3–5 句地道英文，含局限性）</a>
+<a class="toc-item l3" href="#sec-46-4-延伸阅读顺序-值得追的引用">4. 延伸阅读顺序 &amp; 值得追的引用</a>
+<a class="toc-item l3" href="#sec-47-5-总词汇表-14-个必掌握词-按重要性排序">5. 总词汇表（14 个必掌握词，按重要性排序）</a>
+    </div>
+  </aside>
+
+  <div class="diagram-modal" id="diagram-modal" onclick="if(event.target===this) closeDiagramModal()">
+    <div class="diagram-modal-bar">
+      <span>🔍 图表全屏视图（支持双指缩放与拖动）</span>
+      <button class="ctrl-btn" onclick="closeDiagramModal()">关闭</button>
+    </div>
+    <div class="diagram-modal-body" id="diagram-modal-body"></div>
+  </div>
+
+  <script>
+    // 1. Theme & Font Size Persistence
+    const savedTheme = localStorage.getItem('paper_reader_theme') || 'paper';
+    const savedSize = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+
+    function applyFont(sz) {
+      const clamped = Math.max(14, Math.min(23, sz));
+      document.documentElement.style.setProperty('--body-size', clamped + 'px');
+      localStorage.setItem('paper_reader_font', clamped);
+    }
+    function adjustFont(delta) {
+      const cur = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+      applyFont(cur + delta);
+    }
+
+    // Store raw mermaid sources for clean theme re-rendering
+    const mermaidSources = [];
+    document.querySelectorAll('pre.mermaid').forEach((el, idx) => {
+      mermaidSources.push(el.textContent);
+      el.dataset.mIdx = idx;
+    });
+
+    function renderMermaidForTheme(theme) {
+      if (typeof mermaid === 'undefined') return;
+      const mTheme = theme === 'dark' ? 'dark' : (theme === 'paper' ? 'base' : 'default');
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: mTheme,
+        securityLevel: 'loose',
+        flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 36, rankSpacing: 44, padding: 14, wrappingWidth: 280 },
+        themeVariables: theme === 'paper' ? {
+          fontSize: '15px',
+          primaryColor: '#F4EFE4',
+          primaryTextColor: '#23201B',
+          primaryBorderColor: '#B45309',
+          lineColor: '#78716C',
+          secondaryColor: '#EFE9DC',
+          tertiaryColor: '#FBF8F1'
+        } : { fontSize: '15px' }
+      });
+      document.querySelectorAll('pre.mermaid').forEach((el) => {
+        const idx = parseInt(el.dataset.mIdx, 10);
+        el.removeAttribute('data-processed');
+        el.textContent = mermaidSources[idx];
+      });
+      mermaid.run({ querySelector: 'pre.mermaid' }).catch(() => {});
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('paper_reader_theme', theme);
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-btn') === theme);
+      });
+      renderMermaidForTheme(theme);
+    }
+
+    applyFont(savedSize);
+
+    // 2. TOC Drawer & Diagram Modal
+    function openDiagramModal(btn) {
+      const card = btn.closest('.mermaid-card');
+      const svg = card ? card.querySelector('svg') : null;
+      if (!svg) return;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = '';
+      body.appendChild(svg.cloneNode(true));
+      document.getElementById('diagram-modal').classList.add('open');
+    }
+    function closeDiagramModal() {
+      document.getElementById('diagram-modal').classList.remove('open');
+    }
+    function toggleToc(open) {
+      document.getElementById('toc-drawer').classList.toggle('open', open);
+      document.getElementById('toc-backdrop').classList.toggle('open', open);
+    }
+    document.querySelectorAll('.toc-item').forEach((a) => {
+      a.addEventListener('click', () => toggleToc(false));
+    });
+
+    // 3. Reading Progress Bar
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      const pct = max > 0 ? (h.scrollTop / max) * 100 : 0;
+      document.getElementById('progress-bar').style.width = pct.toFixed(1) + '%';
+    }, { passive: true });
+
+    // 4. Init KaTeX & Mermaid after scripts load
+    window.addEventListener('load', () => {
+      if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+      setTheme(savedTheme);
+    });
+  </script>
+</body>
+</html>

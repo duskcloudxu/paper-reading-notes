@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Paper Playground · 移动精读书架</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    html[data-theme="paper"] { --bg: #FBF8F1; --card: #FFFFFF; --text: #23201B; --muted: #665E52; --border: #E6DEC8; --accent: #B45309; --soft: rgba(180,83,9,0.11); }
+    html[data-theme="dark"] { --bg: #0D1117; --card: #161B22; --text: #E6EDF3; --muted: #8B949E; --border: #30363D; --accent: #60A5FA; --soft: rgba(96,165,250,0.15); }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      padding: calc(24px + env(safe-area-inset-top)) 18px calc(48px + env(safe-area-inset-bottom));
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: clamp(24px, 5vw, 32px); letter-spacing: -0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 720px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .badge {
+      align-self: flex-start;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.35; }
+    .card .orig { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); font-style: italic; }
+    .card .desc { margin: 0 0 14px; font-size: 14.5px; line-height: 1.6; color: var(--text); flex: 1; }
+    .card .foot { font-size: 13px; font-weight: 600; color: var(--accent); }
+    .tip {
+      margin-top: 28px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--soft);
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <div>
+        <h1>📚 顶会精读书架</h1>
+        <p class="sub">Agentic RL × K8s &amp; Ray 方向 · 手机 / iPad 精排单文件版（支持护眼/夜间模式、公式与架构图）</p>
+      </div>
+      <button class="btn" onclick="toggleTheme()">切换主题</button>
+    </div>
+    <div class="grid">
+      <a class="card" href="00_概念精讲_Agentic_RL_三阶段闭环与环境分化.html">
+          <span class="badge">System Paper Deep-Read</span>
+          <h2>概念精讲：Agentic RL 三阶段闭环与环境分化（ROLLART §2.1 展开）</h2>
+          <p class="orig"></p>
+          <p class="desc">传统的单轮推理 RL（比如纯数学题 DeepSeek-R1）是“一问一答”：给模型一道题，模型一口气输出一整段思考和答案，对错立判。…</p>
+          <span class="foot">约 9 分钟精读 →</span>
+        </a>
+<a class="card" href="01_RollArt_OSDI26_精读笔记.html">
+          <span class="badge">USENIX OSDI &#x27;26</span>
+          <h2>ROLLART (OSDI &#x27;26)</h2>
+          <p class="orig">ROLLART: Disaggregated Multi-Task Agentic RL Training at Scale</p>
+          <p class="desc">ROLLART 针对多任务、长尾多轮 Agentic RL 训练中的硬件错配与同步气泡问题，提出了一套面向异构分离集群（Compute GPU / Bandwidth GPU / CPU Docker / Serverless）的细粒度异步 RL 训练系统，在 96×H800 + 32×H20 评测…</p>
+          <span class="foot">约 47 分钟精读 →</span>
+        </a>
+<a class="card" href="02_Laminar_EuroSys26_精读笔记.html">
+          <span class="badge">EuroSys &#x27;26（本地为 arXiv:2510.12633v1 预印本）</span>
+          <h2>Laminar (EuroSys &#x27;26)</h2>
+          <p class="orig">Laminar: A Scalable Asynchronous RL Post-Training Framework</p>
+          <p class="desc">Laminar 针对大规模 RL 后训练中长尾生成气泡与全局权重同步锁步的问题，在 verl + Ray 之上构建了全解耦的轨迹级异步框架：用分层 CPU Relay 权重广播把 Actor 同步停顿压到 1 秒级，并用在线动态轨迹重打包（Dynamic Repacking）消除长尾 GPU 显存空…</p>
+          <span class="foot">约 45 分钟精读 →</span>
+        </a>
+<a class="card" href="03_Sutradhara_ASPLOS27_精读笔记.html">
+          <span class="badge">ASPLOS &#x27;27 Vol. 1（本地为 arXiv:2601.12967v3）</span>
+          <h2>Sutradhara (ASPLOS &#x27;27)</h2>
+          <p class="orig">Sutradhara: An Intelligent Orchestrator-Engine Co-design for Tool-based Agentic Inference</p>
+          <p class="desc">Sutradhara 针对多轮工具调用型 Agent 推理中“编排器与 LLM 引擎互为黑盒”导致的串行停顿与 KV 缓存抖动，在 vLLM 与 Agent Orchestrator 之间设计了 5 个轻量级协同 API，实现提示词拆分预填充、流式工具派发与语义优先级 KV 淘汰，在同等 P50 首…</p>
+          <span class="foot">约 36 分钟精读 →</span>
+        </a>
+    </div>
+    <div class="tip">
+      💡 <strong>iPad / 手机阅读提示</strong>：本目录位于你的 OneDrive 中，可直接在手机/iPad 的 OneDrive App 里点击任意 <code>.html</code> 文件（或通过 AirDrop 发送到 Safari）打开；每篇均自带右上角字号/主题切换与右下角浮动目录。
+    </div>
+  </div>
+  <script>
+    const t = localStorage.getItem('paper_reader_theme') === 'dark' ? 'dark' : 'paper';
+    document.documentElement.setAttribute('data-theme', t);
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const nxt = cur === 'dark' ? 'paper' : 'dark';
+      document.documentElement.setAttribute('data-theme', nxt);
+      localStorage.setItem('paper_reader_theme', nxt);
+    }
+  </script>
+</body>
+</html>

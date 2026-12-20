@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>概念精讲：Agentic RL 三阶段闭环与环境分化（ROLLART §2.1 展开）</title>
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Mermaid for architecture & result diagrams -->
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-serif: "New York", "Songti SC", Georgia, "Noto Serif SC", serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --body-size: 17px;
+      --line-height: 1.8;
+      --max-width: 760px;
+      --radius: 14px;
+    }
+
+    /* Theme 1: Warm Paper (Default for iPad/Phone long reading) */
+    html[data-theme="paper"] {
+      --bg: #FBF8F1;
+      --surface: #F4EFE4;
+      --surface-elev: #FFFFFF;
+      --text: #23201B;
+      --text-muted: #665E52;
+      --border: #E6DEC8;
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.11);
+      --code-bg: #EFE9DC;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(45, 35, 20, 0.08);
+    }
+
+    /* Theme 2: Crisp Light */
+    html[data-theme="light"] {
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --surface-elev: #FFFFFF;
+      --text: #111827;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --code-bg: #F1F5F9;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    /* Theme 3: OLED Night */
+    html[data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-elev: #1C232D;
+      --text: #E6EDF3;
+      --text-muted: #8B949E;
+      --border: #30363D;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --code-bg: #21262D;
+      --claim-bg: rgba(59, 130, 246, 0.18); --claim-fg: #93C5FD;
+      --proven-bg: rgba(16, 185, 129, 0.18); --proven-fg: #6EE7B7;
+      --infer-bg: rgba(239, 68, 68, 0.18); --infer-fg: #FCA5A5;
+      --link-bg: rgba(139, 92, 246, 0.18); --link-fg: #C4B5FD;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--body-size);
+      line-height: var(--line-height);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Glass Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    }
+    .top-bar-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #FFF;
+      border-color: var(--accent);
+    }
+
+    /* Quick Step Pills */
+    .step-nav {
+      max-width: var(--max-width);
+      margin: 14px auto 0;
+      padding: 0 18px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .step-nav::-webkit-scrollbar { display: none; }
+    .step-pill {
+      flex: 0 0 auto;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .step-pill:hover, .step-pill:active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main Reading Container */
+    .article {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+    @media (min-width: 768px) {
+      .article { padding: 28px 36px 60px; }
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+    .venue-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 18px 0 24px;
+      font-size: 14.5px;
+    }
+    .meta-card ul { margin: 0; padding-left: 18px; }
+    .meta-card li { margin: 5px 0; }
+
+    /* Headings */
+    .heading-l2 {
+      margin: 40px 0 16px;
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      font-size: 1.32em;
+      line-height: 1.35;
+      scroll-margin-top: 72px;
+    }
+    .heading-l3 {
+      margin: 30px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.16em;
+      line-height: 1.4;
+      scroll-margin-top: 72px;
+    }
+    .heading-l4 {
+      margin: 20px 0 8px;
+      font-size: 0.98em;
+      font-weight: 700;
+      color: var(--accent);
+      scroll-margin-top: 72px;
+    }
+    .heading-l4.sub-en { color: #2563EB; }
+    .heading-l4.sub-zh { color: var(--accent); }
+    .heading-l4.sub-math { color: #059669; }
+    .heading-l4.sub-vocab { color: #7C3AED; }
+    html[data-theme="dark"] .heading-l4.sub-en { color: #93C5FD; }
+    html[data-theme="dark"] .heading-l4.sub-math { color: #6EE7B7; }
+    html[data-theme="dark"] .heading-l4.sub-vocab { color: #C4B5FD; }
+
+    p { margin: 0 0 14px; text-align: left; word-break: break-word; }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin: 6px 0; }
+    strong { font-weight: 700; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-word;
+    }
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 16px 0;
+    }
+    .code-block code { background: none; padding: 0; }
+
+    .section-divider {
+      border: none;
+      border-top: 1px dashed var(--border);
+      margin: 30px 0;
+    }
+
+    /* Callouts & Critical Reading Tags */
+    .callout {
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      color: var(--text-muted);
+      font-size: 0.95em;
+    }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+      vertical-align: baseline;
+    }
+    .tag-claim { background: var(--claim-bg); color: var(--claim-fg); }
+    .tag-proven { background: var(--proven-bg); color: var(--proven-fg); }
+    .tag-infer { background: var(--infer-bg); color: var(--infer-fg); }
+    .tag-link { background: var(--link-bg); color: var(--link-fg); }
+
+    .local-file-pill {
+      display: inline-block;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+
+    /* Tables (Horizontal scroll on mobile) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88em;
+      min-width: 520px;
+    }
+    th, td {
+      padding: 10px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    th {
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Math blocks */
+    .math-block {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .katex-display { margin: 0 !important; }
+
+    /* Mermaid Diagrams */
+    .mermaid-card {
+      margin: 20px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .mermaid-toolbar {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zoom-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mermaid-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .mermaid {
+      display: inline-block;
+      min-width: 100%;
+      margin: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+    }
+    .mermaid svg {
+      max-width: 100% !important;
+      height: auto !important;
+      font-size: 15px !important;
+    }
+
+    /* Fullscreen Diagram Lightbox */
+    .diagram-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      flex-direction: column;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    }
+    .diagram-modal.open { display: flex; }
+    .diagram-modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #FFF;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .diagram-modal-body {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface-elev);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .diagram-modal-body svg {
+      min-width: 680px;
+      max-width: none !important;
+      height: auto !important;
+    }
+
+    /* Floating TOC Button & Drawer (One-thumb friendly) */
+    .toc-fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 950;
+      background: var(--accent);
+      color: #FFF;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 980;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toc-backdrop.open { opacity: 1; pointer-events: auto; }
+    .toc-drawer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      top: 0;
+      width: min(84vw, 360px);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 990;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .toc-drawer.open { transform: translateX(0); }
+    .toc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .toc-list {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 12px 24px;
+      flex: 1;
+    }
+    .toc-item {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 2px;
+    }
+    .toc-item.l2 { font-weight: 700; color: var(--accent); margin-top: 8px; }
+    .toc-item.l3 { padding-left: 22px; color: var(--text-muted); }
+    .toc-item:hover, .toc-item.active { background: var(--accent-soft); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="back-link" href="index.html">← 精读书架</a>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="adjustFont(-1)" aria-label="缩小字体">A-</button>
+        <button class="ctrl-btn" onclick="adjustFont(1)" aria-label="放大字体">A+</button>
+        <button class="ctrl-btn" data-theme-btn="paper" onclick="setTheme('paper')">护眼</button>
+        <button class="ctrl-btn" data-theme-btn="light" onclick="setTheme('light')">浅色</button>
+        <button class="ctrl-btn" data-theme-btn="dark" onclick="setTheme('dark')">夜间</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="step-nav" aria-label="快速跳转">
+    <a class="step-pill" href="#step-0">🎯 第 0 步 · 粗读定位</a>
+    <a class="step-pill" href="#step-1">🔬 第 1 步 · 分节精读</a>
+    <a class="step-pill" href="#step-2">💡 第 2 步 · 输出复盘</a>
+  </nav>
+
+  <main class="article">
+    <div class="hero">
+      <span class="venue-badge">System Paper Deep-Read</span>
+      <h1>概念精讲：Agentic RL 三阶段闭环与环境分化（ROLLART §2.1 展开）</h1>
+      <p class="hero-sub"></p>
+    </div>
+
+    <div class="meta-card"><ul><li><strong>关联原文</strong>：<em>ROLLART: Disaggregated Multi-Task Agentic RL Training at Scale</em>（OSDI &#x27;26，§2.1 &amp; Table 1）</li><li><strong>核心问题</strong>：Agentic RL 到底是怎么把一个大模型训成“会用工具、会修 Bug 的智能体”的？一轮完整迭代里数据怎么流？为什么不同任务会剧烈分化出 Prefill-heavy 和 Decode-heavy？</li><li><strong>阅读定位</strong>：前置核心概念笔记（读懂这一篇，ROLLART / Laminar / Sutradhara 以及你们自己的 K8s + Ray 实验链路就全通了）。</li></ul></div>
+<hr class="section-divider">
+<h2 id="step-0" class="heading-l2" data-step="0">第 0 步：先看全局——一轮 Agentic RL 到底在干什么？</h2>
+<p>传统的单轮推理 RL（比如纯数学题 DeepSeek-R1）是<strong>“一问一答”</strong>：给模型一道题，模型一口气输出一整段思考和答案，对错立判。</p>
+<p>而 <strong>Agentic RL（智能体强化学习）</strong> 是<strong>“边干活、边看结果、边纠错”的多轮试错</strong>：大模型（Actor）不再是空想，而是被放进一个真实的外部环境里（比如装好代码库和 <code>pytest</code> 的 Docker 容器、浏览器、游戏引擎），反复执行 <strong>观察状态（Observation）→ 做出动作（Action）→ 环境反馈（Feedback）</strong>，直到任务成功或达到步数上限。</p>
+<p>一轮完整的 Agentic RL 训练迭代，严格由 <strong>三大阶段 + 一次权重同步</strong> 构成闭环：</p>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    S0[&quot;题目池 Prompt Pool (如 GitHub Issue / 数学题)&quot;]
+    S1[&quot;阶段 1：Rollout 轨迹采集 (vLLM GPU + K8s Docker 环境)&lt;br/&gt;多轮循环：读状态 -&gt; 生成动作 -&gt; 容器执行 -&gt; 拿反馈，产出完整 Trajectory&quot;]
+    S2[&quot;阶段 2：Reward 质量打分 (规则脚本 / 单测 / LLM-as-a-Judge)&lt;br/&gt;对每条完整轨迹打出标量分数 r_i (例如 0 或 1)&quot;]
+    S3[&quot;阶段 3：Training 参数更新 (Megatron / FSDP GPU)&lt;br/&gt;用 GRPO / PPO 算相对优势与梯度，只对 Action token 算 Loss 更新权重&quot;]
+    S4[&quot;Weight Sync 权重同步 (NCCL / Mooncake / CPU Relay)&lt;br/&gt;把更新后的 Actor 权重同步回 Rollout 推理集群，开启下一轮迭代&quot;]
+
+    S0 --&gt; S1 --&gt; S2 --&gt; S3 --&gt; S4 --&gt; S1</pre></div></div>
+<p>下面我们拿一个最真实的 <strong>SWE-bench 修代码任务</strong>，把这三个阶段像放慢动作一样一步步走一遍。</p>
+<hr class="section-divider">
+<h2 id="step-1" class="heading-l2" data-step="1">第 1 步：阶段拆解——像放电影一样过一遍完整流程</h2>
+<h3 id="sec-4-阶段-1-rollout-收集多轮有状态轨迹" class="heading-l3">阶段 1：Rollout（收集多轮有状态轨迹）</h3>
+<p><strong>目标</strong>：让当前版本的 Agent 模型（Actor）去真刀真枪地做题，收集“过程录像”作为训练数据。</p>
+<p>以 <strong>GRPO（Group Size <code>G=8</code>）</strong> 跑一道 SWE-bench 修 Bug 题为例：</p>
+<ol>
+<li><strong>并发初始化环境（<code>env.reset</code>）</strong>：</li>
+</ol>
+<ul>
+<li>系统把同一道 GitHub Issue 复制 8 份，在 <strong>K8s CPU 集群</strong>里并发拉起 <strong>8 个独立的 Docker 容器</strong>（每个容器里都装好了这个开源项目的代码仓库和 Python 依赖）。</li>
+<li><em>系统痛点</em>：拉镜像、启动容器极易撞上网络与磁盘 IO 争抢，ROLLART 实测异常步里单 <code>env.reset</code> 就能吃掉 <strong>78.2%</strong> 的时间。</li>
+</ul>
+<ol>
+<li><strong>多轮状态-动作循环（<code>Turn 1 → Turn 30~50</code>）</strong>：</li>
+</ol>
+<ul>
+<li><strong>Turn 1</strong>：容器给出初始状态 <span class="math-inline">\(s_0\)</span>（Issue 报错描述）→ 送进 vLLM 推理 GPU → 模型输出动作 <span class="math-inline">\(a_0\)</span>（例如 <code>grep -rn &quot;parse_date&quot; src/</code>）→ 发给容器执行 <code>env.step(a_0)</code> → 容器返回搜索结果 <span class="math-inline">\(s_1\)</span>（几百行代码片段）。</li>
+<li><strong>Turn 2</strong>：把历史拼起来 <span class="math-inline">\([s_0, a_0, s_1]\)</span> 再次送进 vLLM → 模型输出 <span class="math-inline">\(a_1\)</span>（打开某个文件修改第 42 行）→ 容器执行并返回测试报错日志 <span class="math-inline">\(s_2\)</span>（几千字 Traceback）。</li>
+<li><strong>Turn 3 ... Turn 35</strong>：模型反复看报错、改代码、跑 <code>pytest</code>，直到输出 <code>submit</code> 提交补丁，或撞到最大轮数上限被强行终止。</li>
+</ul>
+<ol>
+<li><strong>产出物：一条轨迹（Trajectory）</strong>：</li>
+</ol>
+<div class="math-block">\[
+\tau = (s_0, a_0, s_1, a_1, \dots, s_{T-1}, a_{T-1}, s_T)
+\]</div>
+<ul>
+<li>注意它和普通大模型聊天最大的两个区别：</li>
+<li><strong>有状态（Stateful）</strong>：容器里的文件修改、环境变量、临时编译产物必须跨轮次持久保留，不能每轮清零；</li>
+<li><strong>极端长尾（Heavy-tailed）</strong>：8 个容器里，可能 7 个 10 轮就修好结束了，第 8 个改崩了依赖死磕了 50 轮还触发编译超时。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-5-阶段-2-reward-给轨迹打标量分" class="heading-l3">阶段 2：Reward（给轨迹打标量分）</h3>
+<p><strong>目标</strong>：当一条轨迹 <span class="math-inline">\(\tau\)</span> 跑完后，裁判（Reward Worker）给它打一个标量分数 <span class="math-inline">\(r(\tau)\)</span>，告诉模型“你这次干得好不好”。</p>
+<p>ROLLART §2.1 指出，工业界主要有两大类 Reward：</p>
+<div class="table-scroll"><table><thead><tr><th>Reward 类型</th><th>怎么打分？</th><th>典型任务</th><th>硬件与系统特征</th></tr></thead><tbody><tr><td><strong>1. 规则 / 代码沙箱验证</strong><br>（Rule-based / RLVR）</td><td>跑隐藏的单元测试集（<code>pytest</code> 全过得 <code>1.0</code>，否则 <code>0.0</code>），或用正则/符号计算核对数学最终答案。</td><td>SWE-bench、代码生成、标准数学题</td><td>纯 CPU、无状态、<strong>脉冲式突发</strong>（轨迹没跑完时完全闲着，结束那一刻集中打分）。</td></tr><tr><td><strong>2. 模型裁判</strong><br>（LLM-as-a-Judge）</td><td>把整条推理轨迹拼成 Prompt，喂给一个<strong>参数冻结的裁判模型</strong>（如 ROLLART 用的 <code>Qwen2.5-7B</code>）给推理过程打分。</td><td>复杂数学过程验证、开放式网页/对话任务</td><td><strong>需要 GPU，但参数冻结（无状态）</strong>。如果专门固定占几张 GPU 当裁判，ROLLART 实测平均利用率只有 <strong>7.4%</strong>；卸载到 <strong>Serverless（按需弹缩）</strong> 最省钱。</td></tr></tbody></table></div>
+<hr class="section-divider">
+<h3 id="sec-6-阶段-3-training-用-ppo-grpo-更新模型权重" class="heading-l3">阶段 3：Training（用 PPO / GRPO 更新模型权重）</h3>
+<p><strong>目标</strong>：把带分数的轨迹 <span class="math-inline">\((\tau_1, r_1), \dots, (\tau_B, r_B)\)</span> 喂给训练集群（Megatron / FSDP），执行<strong>“做得好的动作提高概率，做得差的动作降低概率”</strong>。</p>
+<h4 id="sec-7-1-为什么-agentic-rl-现在几乎全用-grpo-而不是传统-p" class="heading-l4">1. 为什么 Agentic RL 现在几乎全用 GRPO 而不是传统 PPO？</h4>
+<ul>
+<li><strong>传统 PPO（Proximal Policy Optimization）</strong>：需要额外训练一个和 Actor 一样大的 <strong>Critic（价值网络）</strong>，用来预测“在当前状态下本来能拿几分（基线）”，然后用 <code>实际得分 - 预测基线</code> 算优势（Advantage）。在 30–50 轮的多轮 Agent 任务里，Critic 既占双倍显存，又极难学准。</li>
+<li><strong>GRPO（Group Relative Policy Optimization）</strong>：<strong>直接砍掉 Critic 网络！</strong> 既然我们在 Rollout 时已经对同一道题并发采样了一组 <span class="math-inline">\(G\)</span> 条轨迹（比如 <code>G=8</code>），就直接拿<strong>这 8 条轨迹自己比自己</strong>——算组内平均分和标准差，得到每条轨迹的相对优势：</li>
+</ul>
+<div class="math-block">\[
+A_i = \frac{r_i - \operatorname{mean}(r_1, r_2, \dots, r_G)}{\operatorname{std}(r_1, r_2, \dots, r_G) + \epsilon}
+\]</div>
+<ul>
+<li><strong>直观例子</strong>：同一道 SWE-bench 题跑出 8 条轨迹，其中 2 条修通单测拿了 <code>1.0</code> 分（<span class="math-inline">\(A_i &gt; 0\)</span>，<strong>正向强化</strong>，让模型以后更倾向生成这些修改和命令），另外 6 条没修通拿了 <code>0.0</code> 分（<span class="math-inline">\(A_i &lt; 0\)</span>，<strong>负向抑制</strong>）。</li>
+</ul>
+<h4 id="sec-8-2-极易忽略的工程细节-observation-loss-masking" class="heading-l4">2. 极易忽略的工程细节：Observation Loss Masking</h4>
+<p>在把整条多轮轨迹送进 Training 算梯度时，序列里混杂着<strong>环境吐出来的字（<span class="math-inline">\(s_t\)</span>，如报错日志、代码文件内容）</strong>和<strong>模型自己吐出来的字（<span class="math-inline">\(a_t\)</span>，如命令、思考、补丁）</strong>。</p>
+<ul>
+<li>训练时必须加一个 <strong>Loss Mask</strong>：<strong>只对模型自己生成的 Action token 计算梯度</strong>，把环境返回的 Observation token 全部屏蔽掉——否则模型就会被逼着去“背诵 Linux 终端报错输出”！</li>
+</ul>
+<h4 id="sec-9-3-闭环最后一公里-weight-sync-权重同步" class="heading-l4">3. 闭环最后一公里：Weight Sync（权重同步）</h4>
+<p>Training GPU 算完反向传播、更新了模型权重 <span class="math-inline">\(\theta_n \to \theta_{n+1}\)</span> 后，必须把几十 GB 的新权重（例如 Qwen3-32B 约 <strong>61 GB</strong>）同步回 Rollout 推理 GPU，才能用新模型去采集下一批更聪明的轨迹：</p>
+<ul>
+<li><strong>同步训练（Sync，如早期 <code>verl</code>）</strong>：Rollout 全部停下来等 Training 算完 + 传完权重再继续 → 产生巨大<strong>同步气泡</strong>；</li>
+<li><strong>异步训练（Async，如 ROLLART / Laminar）</strong>：Training 和 Rollout 放在不同 GPU 池里并行跑，一边用稍微旧一点的权重 <span class="math-inline">\(\theta_{n-1}\)</span> 继续采样，一边通过 <strong>Mooncake / CPU Relay</strong> 在后台流式同步最新权重。</li>
+</ul>
+<hr class="section-divider">
+<h2 id="step-2" class="heading-l2" data-step="2">第 2 步：深度拆解 Table 1——为什么环境会分化出 Prefill-heavy vs. Decode-heavy？</h2>
+<p>这是 ROLLART §2.1 最核心的洞察之一。先看原文 <strong>Table 1</strong> 列出的 5 类典型 Agentic 环境：</p>
+<div class="table-scroll"><table><thead><tr><th>环境（Environment）</th><th>任务领域</th><th>模态</th><th>交互轮数（#Turns）</th><th>算力/带宽画像</th><th>最适配 GPU（等成本下）</th></tr></thead><tbody><tr><td><strong>SWE-bench</strong></td><td>软件工程修 Bug</td><td>Text</td><td><strong>30–50 轮</strong></td><td><strong>Prefill-heavy（算力密集）</strong></td><td><strong>H800</strong>（高 TFLOPS）</td></tr><tr><td><strong>FrozenLake</strong></td><td>冰湖走迷宫游戏</td><td>Text, Visual</td><td><strong>20–100 轮</strong></td><td><strong>Prefill-heavy（算力密集）</strong></td><td><strong>H800</strong>（比 H20 快至 <strong>0.53×</strong> 耗时）</td></tr><tr><td><strong>WebShop</strong></td><td>网页购物导航</td><td>Text</td><td><strong>5–30 轮</strong></td><td><strong>偏 Prefill-heavy</strong></td><td><strong>H800</strong></td></tr><tr><td><strong>GEM-math</strong></td><td>数学 + 工具调用</td><td>Text</td><td><strong>&lt; 5 轮</strong></td><td><strong>Decode-heavy（带宽密集）</strong></td><td><strong>H20</strong>（比 H800 快至 <strong>0.49–0.79×</strong> 耗时）</td></tr><tr><td><strong>GEM-game</strong></td><td>轻量单轮游戏</td><td>Text</td><td><strong>1 轮</strong></td><td><strong>Decode-heavy（带宽密集）</strong></td><td><strong>H20</strong></td></tr></tbody></table></div>
+<h3 id="sec-11-为什么-轮数多-就变成-prefill-heavy-轮数少-反而变成-d" class="heading-l3">为什么“轮数多”就变成 Prefill-heavy，“轮数少”反而变成 Decode-heavy？</h3>
+<p>算一笔简单的 <strong>Token 账</strong> 就秒懂了：</p>
+<h4 id="sec-12-场景-a-多轮环境-swe-bench-40-轮-frozenlake-" class="heading-l4">场景 A：多轮环境（SWE-bench 40 轮 / FrozenLake 50 轮）→ 滚雪球式读历史</h4>
+<ul>
+<li>每一轮交互，环境都会吐回一大段新的观测（几百行代码、网页 DOM 树、或者视觉画面 token），而且每一轮的上下文是<strong>不断追加变长</strong>的：</li>
+<li>第 1 轮输入 2,000 token，模型只输出 80 token 的一条 bash 命令；</li>
+<li>第 20 轮输入已经滚到 18,000 token（含刚返回的 2,000 token 新日志），模型还是只输出 100 token 的下一次操作；</li>
+<li>第 40 轮输入滚到 32,000 token……</li>
+<li><strong>哪怕开了 Prefix Caching（前缀缓存）</strong>：每一轮环境新返回的几千个 Observation token 都是全新的，<strong>必须做一次大块 Prefill（矩阵×矩阵 GEMM）</strong>来消化它，而模型自己逐字 Decode 出来的动作非常短！</li>
+<li><strong>结果</strong>：大量时间花在 <strong>Prefill（吃算力 FLOPS）</strong> → 算力高达 989.5 TFLOPS 的 <strong>H800</strong> 完胜算力只有 148 TFLOPS 的 H20。</li>
+</ul>
+<h4 id="sec-13-场景-b-少轮长思考环境-gem-math-5-轮-短输入-超长自回归输" class="heading-l4">场景 B：少轮长思考环境（GEM-Math &lt; 5 轮）→ 短输入、超长自回归输出</h4>
+<ul>
+<li>数学题的题干可能只有 150 个 token，偶尔调 1–2 次 Python 计算器返回 10 个数字；</li>
+<li>但为了解出一道竞赛数学题，模型需要自己一口气逐字吐出 <strong>4,000–8,000 个 token 的长思维链（CoT）</strong>！</li>
+<li><strong>结果</strong>：Prefill 几毫秒就结束了，<strong>90% 以上的时间都在做逐字 Decode（向量×矩阵 GEMV，吃 HBM 显存带宽）</strong> → 同等预算能买 <strong>2.85 张 H20</strong>（单卡带宽 4 TB/s 甚至高于 H800 的 3.35 TB/s），总带宽直接碾压 H800，耗时直接砍半（0.49×–0.79×）！</li>
+</ul>
+<blockquote class="callout">
+<p><strong>一句话记住这个双峰分化（Bimodal Distribution）</strong>：</p>
+<p>- <strong>轮数多（&gt;10 轮）= 反复吞大量环境反馈、吐短动作</strong> → <strong>Prefill-heavy</strong> → 吃算力（<strong>H800</strong>）；</p>
+<p>- <strong>轮数少（&lt;5 轮）= 吞短题干、一口气吐超长思考链</strong> → <strong>Decode-heavy</strong> → 吃显存带宽（<strong>H20</strong>）。</p>
+</blockquote>
+<hr class="section-divider">
+<h2 id="sec-14-第-3-步-映射回你们当前的-k8s-ray-课题" class="heading-l2">第 3 步：映射回你们当前的 K8s + Ray 课题</h2>
+<p>把这套流程直接套到你们和 Mentor 讨论的现状上，一切就都串起来了：</p>
+<ol>
+<li><strong>为什么 Mentor 说 <code>Search-R1</code> 不是好 POC？</strong></li>
+</ol>
+<ul>
+<li><code>Search-R1</code> 只有 1–3 轮轻量 HTTP 搜索（没有 30–50 轮的滚雪球上下文，也没有重型 Docker 容器的 <code>env.reset</code> / <code>env.step</code> 长尾，Reward 也是极轻的字符串匹配）。</li>
+<li>在这套三阶段闭环里，<code>Search-R1</code> 既<strong>压不出 K8s 容器调度瓶颈</strong>，也<strong>暴露不出 Ray 侧的异步气泡与硬件分化</strong>。</li>
+</ul>
+<ol>
+<li><strong>换成 <code>SWE-bench</code> / <code>R2E-Gym</code> 这类多轮容器负载后，K8s + Ray 立刻能看到什么？</strong></li>
+</ol>
+<ul>
+<li><strong>Rollout × K8s 侧</strong>：几百上千个有状态 Docker Pod 并发 <code>env.reset</code> 拉镜像、跑编译、<code>pytest</code> 长尾卡死，直接成为比 GPU 还大的瓶颈；</li>
+<li><strong>Rollout × Ray 侧</strong>：GRPO <code>G=8</code> 组内长尾导致 <code>SampleBuffer</code> 凑不齐 batch，训练 GPU 干等 <code>get_batch</code>（ROLLART 3,000 卡生产里高达 62% 空转）；</li>
+<li><strong>可深挖的优化靶点</strong>：容器镜像/OverlayFS 共享、GRPO 同组容器亲和与 CPU 弹性抢占、轨迹级异步与 K8s Pod 生命周期协同调度。</li>
+</ul>
+  </main>
+
+  <button class="toc-fab" onclick="toggleToc(true)" aria-label="打开目录">☰ 目录</button>
+  <div class="toc-backdrop" id="toc-backdrop" onclick="toggleToc(false)"></div>
+  <aside class="toc-drawer" id="toc-drawer" aria-label="文章目录">
+    <div class="toc-header">
+      <span>📑 精读目录</span>
+      <button class="ctrl-btn" onclick="toggleToc(false)">关闭</button>
+    </div>
+    <div class="toc-list" id="toc-list">
+      <a class="toc-item l2" href="#step-0">第 0 步：先看全局——一轮 Agentic RL 到底在干什么？</a>
+<a class="toc-item l2" href="#step-1">第 1 步：阶段拆解——像放电影一样过一遍完整流程</a>
+<a class="toc-item l3" href="#sec-4-阶段-1-rollout-收集多轮有状态轨迹">阶段 1：Rollout（收集多轮有状态轨迹）</a>
+<a class="toc-item l3" href="#sec-5-阶段-2-reward-给轨迹打标量分">阶段 2：Reward（给轨迹打标量分）</a>
+<a class="toc-item l3" href="#sec-6-阶段-3-training-用-ppo-grpo-更新模型权重">阶段 3：Training（用 PPO / GRPO 更新模型权重）</a>
+<a class="toc-item l2" href="#step-2">第 2 步：深度拆解 Table 1——为什么环境会分化出 Prefill-heavy vs. Decode-heavy？</a>
+<a class="toc-item l3" href="#sec-11-为什么-轮数多-就变成-prefill-heavy-轮数少-反而变成-d">为什么“轮数多”就变成 Prefill-heavy，“轮数少”反而变成 Decode-heavy？</a>
+<a class="toc-item l2" href="#sec-14-第-3-步-映射回你们当前的-k8s-ray-课题">第 3 步：映射回你们当前的 K8s + Ray 课题</a>
+    </div>
+  </aside>
+
+  <div class="diagram-modal" id="diagram-modal" onclick="if(event.target===this) closeDiagramModal()">
+    <div class="diagram-modal-bar">
+      <span>🔍 图表全屏视图（支持双指缩放与拖动）</span>
+      <button class="ctrl-btn" onclick="closeDiagramModal()">关闭</button>
+    </div>
+    <div class="diagram-modal-body" id="diagram-modal-body"></div>
+  </div>
+
+  <script>
+    // 1. Theme & Font Size Persistence
+    const savedTheme = localStorage.getItem('paper_reader_theme') || 'paper';
+    const savedSize = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+
+    function applyFont(sz) {
+      const clamped = Math.max(14, Math.min(23, sz));
+      document.documentElement.style.setProperty('--body-size', clamped + 'px');
+      localStorage.setItem('paper_reader_font', clamped);
+    }
+    function adjustFont(delta) {
+      const cur = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+      applyFont(cur + delta);
+    }
+
+    // Store raw mermaid sources for clean theme re-rendering
+    const mermaidSources = [];
+    document.querySelectorAll('pre.mermaid').forEach((el, idx) => {
+      mermaidSources.push(el.textContent);
+      el.dataset.mIdx = idx;
+    });
+
+    function renderMermaidForTheme(theme) {
+      if (typeof mermaid === 'undefined') return;
+      const mTheme = theme === 'dark' ? 'dark' : (theme === 'paper' ? 'base' : 'default');
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: mTheme,
+        securityLevel: 'loose',
+        flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 36, rankSpacing: 44, padding: 14, wrappingWidth: 280 },
+        themeVariables: theme === 'paper' ? {
+          fontSize: '15px',
+          primaryColor: '#F4EFE4',
+          primaryTextColor: '#23201B',
+          primaryBorderColor: '#B45309',
+          lineColor: '#78716C',
+          secondaryColor: '#EFE9DC',
+          tertiaryColor: '#FBF8F1'
+        } : { fontSize: '15px' }
+      });
+      document.querySelectorAll('pre.mermaid').forEach((el) => {
+        const idx = parseInt(el.dataset.mIdx, 10);
+        el.removeAttribute('data-processed');
+        el.textContent = mermaidSources[idx];
+      });
+      mermaid.run({ querySelector: 'pre.mermaid' }).catch(() => {});
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('paper_reader_theme', theme);
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-btn') === theme);
+      });
+      renderMermaidForTheme(theme);
+    }
+
+    applyFont(savedSize);
+
+    // 2. TOC Drawer & Diagram Modal
+    function openDiagramModal(btn) {
+      const card = btn.closest('.mermaid-card');
+      const svg = card ? card.querySelector('svg') : null;
+      if (!svg) return;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = '';
+      body.appendChild(svg.cloneNode(true));
+      document.getElementById('diagram-modal').classList.add('open');
+    }
+    function closeDiagramModal() {
+      document.getElementById('diagram-modal').classList.remove('open');
+    }
+    function toggleToc(open) {
+      document.getElementById('toc-drawer').classList.toggle('open', open);
+      document.getElementById('toc-backdrop').classList.toggle('open', open);
+    }
+    document.querySelectorAll('.toc-item').forEach((a) => {
+      a.addEventListener('click', () => toggleToc(false));
+    });
+
+    // 3. Reading Progress Bar
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      const pct = max > 0 ? (h.scrollTop / max) * 100 : 0;
+      document.getElementById('progress-bar').style.width = pct.toFixed(1) + '%';
+    }, { passive: true });
+
+    // 4. Init KaTeX & Mermaid after scripts load
+    window.addEventListener('load', () => {
+      if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+      setTheme(savedTheme);
+    });
+  </script>
+</body>
+</html>

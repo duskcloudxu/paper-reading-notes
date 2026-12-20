@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Sutradhara (ASPLOS &#x27;27)</title>
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Mermaid for architecture & result diagrams -->
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-serif: "New York", "Songti SC", Georgia, "Noto Serif SC", serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --body-size: 17px;
+      --line-height: 1.8;
+      --max-width: 760px;
+      --radius: 14px;
+    }
+
+    /* Theme 1: Warm Paper (Default for iPad/Phone long reading) */
+    html[data-theme="paper"] {
+      --bg: #FBF8F1;
+      --surface: #F4EFE4;
+      --surface-elev: #FFFFFF;
+      --text: #23201B;
+      --text-muted: #665E52;
+      --border: #E6DEC8;
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.11);
+      --code-bg: #EFE9DC;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(45, 35, 20, 0.08);
+    }
+
+    /* Theme 2: Crisp Light */
+    html[data-theme="light"] {
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --surface-elev: #FFFFFF;
+      --text: #111827;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --code-bg: #F1F5F9;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    /* Theme 3: OLED Night */
+    html[data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-elev: #1C232D;
+      --text: #E6EDF3;
+      --text-muted: #8B949E;
+      --border: #30363D;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --code-bg: #21262D;
+      --claim-bg: rgba(59, 130, 246, 0.18); --claim-fg: #93C5FD;
+      --proven-bg: rgba(16, 185, 129, 0.18); --proven-fg: #6EE7B7;
+      --infer-bg: rgba(239, 68, 68, 0.18); --infer-fg: #FCA5A5;
+      --link-bg: rgba(139, 92, 246, 0.18); --link-fg: #C4B5FD;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--body-size);
+      line-height: var(--line-height);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Glass Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    }
+    .top-bar-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #FFF;
+      border-color: var(--accent);
+    }
+
+    /* Quick Step Pills */
+    .step-nav {
+      max-width: var(--max-width);
+      margin: 14px auto 0;
+      padding: 0 18px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .step-nav::-webkit-scrollbar { display: none; }
+    .step-pill {
+      flex: 0 0 auto;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .step-pill:hover, .step-pill:active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main Reading Container */
+    .article {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+    @media (min-width: 768px) {
+      .article { padding: 28px 36px 60px; }
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+    .venue-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 18px 0 24px;
+      font-size: 14.5px;
+    }
+    .meta-card ul { margin: 0; padding-left: 18px; }
+    .meta-card li { margin: 5px 0; }
+
+    /* Headings */
+    .heading-l2 {
+      margin: 40px 0 16px;
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      font-size: 1.32em;
+      line-height: 1.35;
+      scroll-margin-top: 72px;
+    }
+    .heading-l3 {
+      margin: 30px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.16em;
+      line-height: 1.4;
+      scroll-margin-top: 72px;
+    }
+    .heading-l4 {
+      margin: 20px 0 8px;
+      font-size: 0.98em;
+      font-weight: 700;
+      color: var(--accent);
+      scroll-margin-top: 72px;
+    }
+    .heading-l4.sub-en { color: #2563EB; }
+    .heading-l4.sub-zh { color: var(--accent); }
+    .heading-l4.sub-math { color: #059669; }
+    .heading-l4.sub-vocab { color: #7C3AED; }
+    html[data-theme="dark"] .heading-l4.sub-en { color: #93C5FD; }
+    html[data-theme="dark"] .heading-l4.sub-math { color: #6EE7B7; }
+    html[data-theme="dark"] .heading-l4.sub-vocab { color: #C4B5FD; }
+
+    p { margin: 0 0 14px; text-align: left; word-break: break-word; }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin: 6px 0; }
+    strong { font-weight: 700; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-word;
+    }
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 16px 0;
+    }
+    .code-block code { background: none; padding: 0; }
+
+    .section-divider {
+      border: none;
+      border-top: 1px dashed var(--border);
+      margin: 30px 0;
+    }
+
+    /* Callouts & Critical Reading Tags */
+    .callout {
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      color: var(--text-muted);
+      font-size: 0.95em;
+    }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+      vertical-align: baseline;
+    }
+    .tag-claim { background: var(--claim-bg); color: var(--claim-fg); }
+    .tag-proven { background: var(--proven-bg); color: var(--proven-fg); }
+    .tag-infer { background: var(--infer-bg); color: var(--infer-fg); }
+    .tag-link { background: var(--link-bg); color: var(--link-fg); }
+
+    .local-file-pill {
+      display: inline-block;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+
+    /* Tables (Horizontal scroll on mobile) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88em;
+      min-width: 520px;
+    }
+    th, td {
+      padding: 10px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    th {
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Math blocks */
+    .math-block {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .katex-display { margin: 0 !important; }
+
+    /* Mermaid Diagrams */
+    .mermaid-card {
+      margin: 20px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .mermaid-toolbar {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zoom-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mermaid-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .mermaid {
+      display: inline-block;
+      min-width: 100%;
+      margin: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+    }
+    .mermaid svg {
+      max-width: 100% !important;
+      height: auto !important;
+      font-size: 15px !important;
+    }
+
+    /* Fullscreen Diagram Lightbox */
+    .diagram-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      flex-direction: column;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    }
+    .diagram-modal.open { display: flex; }
+    .diagram-modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #FFF;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .diagram-modal-body {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface-elev);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .diagram-modal-body svg {
+      min-width: 680px;
+      max-width: none !important;
+      height: auto !important;
+    }
+
+    /* Floating TOC Button & Drawer (One-thumb friendly) */
+    .toc-fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 950;
+      background: var(--accent);
+      color: #FFF;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 980;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toc-backdrop.open { opacity: 1; pointer-events: auto; }
+    .toc-drawer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      top: 0;
+      width: min(84vw, 360px);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 990;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .toc-drawer.open { transform: translateX(0); }
+    .toc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .toc-list {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 12px 24px;
+      flex: 1;
+    }
+    .toc-item {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 2px;
+    }
+    .toc-item.l2 { font-weight: 700; color: var(--accent); margin-top: 8px; }
+    .toc-item.l3 { padding-left: 22px; color: var(--text-muted); }
+    .toc-item:hover, .toc-item.active { background: var(--accent-soft); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="back-link" href="index.html">← 精读书架</a>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="adjustFont(-1)" aria-label="缩小字体">A-</button>
+        <button class="ctrl-btn" onclick="adjustFont(1)" aria-label="放大字体">A+</button>
+        <button class="ctrl-btn" data-theme-btn="paper" onclick="setTheme('paper')">护眼</button>
+        <button class="ctrl-btn" data-theme-btn="light" onclick="setTheme('light')">浅色</button>
+        <button class="ctrl-btn" data-theme-btn="dark" onclick="setTheme('dark')">夜间</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="step-nav" aria-label="快速跳转">
+    <a class="step-pill" href="#step-0">🎯 第 0 步 · 粗读定位</a>
+    <a class="step-pill" href="#step-1">🔬 第 1 步 · 分节精读</a>
+    <a class="step-pill" href="#step-2">💡 第 2 步 · 输出复盘</a>
+  </nav>
+
+  <main class="article">
+    <div class="hero">
+      <span class="venue-badge">ASPLOS &#x27;27 Vol. 1（本地为 arXiv:2601.12967v3）</span>
+      <h1>Sutradhara (ASPLOS &#x27;27)</h1>
+      <p class="hero-sub">Sutradhara: An Intelligent Orchestrator-Engine Co-design for Tool-based Agentic Inference</p>
+    </div>
+
+    <div class="meta-card"><ul><li><strong>论文全称</strong>：<em>Sutradhara: An Intelligent Orchestrator-Engine Co-design for Tool-based Agentic Inference</em></li><li><strong>作者与机构</strong>：Anish Biswas, Kanishk Goel, ..., Jayashree Mohan, ..., Chetan Bansal, Ram Ramjee（Microsoft Research India &amp; Microsoft 365）</li><li><strong>会议 / 年份</strong>：ASPLOS &#x27;27 Vol. 1（本地为 arXiv:2601.12967v3）</li><li><strong>本地原文</strong>：<span class="local-file-pill" title="file:///c:/Users/taoxu/OneDrive/Documents/projects-win/Paper%20Playground/papers_pdf/01_L3_Stateful_Container_Sandbox/03_Sutradhara_ASPLOS27.pdf">📄 03_Sutradhara_ASPLOS27.pdf</span></li><li><strong>当前阶段</strong>：✅ 第 0 步：粗读定位已完成 ｜ ✅ 第 1 步：分节精读已完成 ｜ ✅ 第 2 步：输出与复盘已完成</li></ul></div>
+<hr class="section-divider">
+<h2 id="step-0" class="heading-l2" data-step="0">第 0 步：粗读定位报告</h2>
+<h3 id="sec-3-1-一句话说清" class="heading-l3">1. 一句话说清</h3>
+<p>Sutradhara 针对多轮工具调用型 Agent 推理中“编排器与 LLM 引擎互为黑盒”导致的串行停顿与 KV 缓存抖动，在 vLLM 与 Agent Orchestrator 之间设计了 <strong>5 个轻量级协同 API</strong>，实现<strong>提示词拆分预填充、流式工具派发与语义优先级 KV 淘汰</strong>，在同等 P50 首字渲染延迟（FTR）下将系统吞吐负载提升 <strong>77%</strong>（或在同等负载下将 P50 FTR 降低 15%、全局 KV 命中率从 21.8% 翻倍至 44.6%）。</p>
+<h3 id="sec-4-2-keshav-5-个-c-自检" class="heading-l3">2. Keshav 5 个 C 自检</h3>
+<div class="table-scroll"><table><thead><tr><th>维度</th><th>评估</th></tr></thead><tbody><tr><td><strong>Category（论文类型）</strong></td><td>LLM Serving 引擎与 Agent 编排层协同设计（Co-design）论文（基于 vLLM v0.11.0 v1 scheduler + Python <code>asyncio</code> 编排器，仅 ~3,500 LoC，轻巧干净）。</td></tr><tr><td><strong>Context（研究背景）</strong></td><td>企业级多工具 Agent（如 M365 Copilot）单请求包含多轮迭代与高扇出并发工具调用，传统把 vLLM 当无状态黑盒的调用方式会让工具等待（占 FTR 的 30–85%）与大模型计算完全串行，且默认 LRU 会误杀即将复用的上下文 KV。</td></tr><tr><td><strong>Correctness（假设是否成立与潜在盲区）</strong></td><td><strong>成立的部分</strong>：三个优化点各自针对真实生产 Trace 的明确瓶颈，消融拆解诚实（Table 2：PS +6.1%、DS +8.3%、KV +1.8%），且在 BFCL v4、SWE-Bench、PD 分离与不同模型上都做了泛化验证。<br><span class="tag tag-infer">隐藏假设与局限</span>：① <strong>纯在线推理（Inference-only）</strong>，完全没有 RL 训练、GRPO 同组前缀共享与权重版本切换；② 评测仅在 <strong>1–2 张 A100-80GB</strong> 上用<strong>回放 Trace（模拟工具延迟）</strong>完成，没有跑真实 K8s/Docker 容器执行；③ 作者在 §5.3 坦承：像 <strong>SWE-bench 这种严格追加式（append-only）且工具扇出低（~2）</strong>的编码任务，收益会缩水到 8–13%；④ 仅考虑 HBM 内 KV 缓存（未涉及 CPU/SSD 分级卸载），且编排器与引擎存在接口版本紧耦合（Appendix A.3）。</td></tr><tr><td><strong>Contributions（核心贡献）</strong></td><td>① 公布 6,000 条企业级多工具 Agent 生产 Trace 画像与三大核心洞察（工具占 30–85% FTR / 串行浪费重叠 / LRU 抖动）；② 抽象出 5 个简洁的 Co-design API（Table 1）；③ 落地 Prompt Splitting、Streaming Tool Dispatch 与 5 级语义 KV 淘汰，并在 vLLM v1 调度器上以 ~3.5k LoC 验证。</td></tr><tr><td><strong>Clarity（写得清不清楚）</strong></td><td>极清晰、篇幅紧凑（正文仅 11 页），图 1/5/6/7 的视觉表达力极强，是三篇里最容易在短时间内吃透设计思想的一篇。</td></tr></tbody></table></div>
+<h3 id="sec-5-3-论证链图" class="heading-l3">3. 论证链图</h3>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    P[&quot;问题：编排器与 Serving 引擎互为黑盒 -&gt; 工具调用与 Prefill/Decode 严格串行 (占 30-85% FTR) + LRU 盲目淘汰高频 KV&quot;]
+    I[&quot;核心想法：打破黑盒边界，用 5 个轻量语义 API 打通 Orchestrator 与 vLLM 引擎&quot;]
+    M[&quot;关键机制：Prompt Splitting (工具执行期提前预填 50-80% 无关前缀) + Streaming Tool Dispatch (解码完单个 JSON 立即派发) + 语义优先级 KV 淘汰&quot;]
+    E[&quot;实验证据：1-2 A100 上同 P50 FTR 吞吐 +77%，KV 命中率 21.8% -&gt; 44.6%；在 BFCL (10%) / SWE-Bench (13.2%) 与 PD 分离下均有效&quot;]
+    C[&quot;结论：编排-引擎语义协同能显著挖掘单请求内并行度，为 RL Rollout 引擎改造提供了现成的微架构工具箱&quot;]
+
+    P --&gt; I --&gt; M --&gt; E --&gt; C</pre></div></div>
+<h3 id="sec-6-4-论文骨架-严格按原文目录" class="heading-l3">4. 论文骨架（严格按原文目录）</h3>
+<ul>
+<li><strong>§1 Introduction</strong>：以企业级多工具 Agent 的端到端延迟（FTR）切入，引出黑盒隔离问题与 Sutradhara 的三项协同优化。</li>
+<li><strong>§2 Background</strong>：介绍多轮工具 Agent 推理循环（§2.1）与现代 vLLM Serving 引擎调度/前缀缓存机制（§2.2，Figure 2）。</li>
+<li><strong>§3 Analysis</strong>：剖析 6,000 条 M365 合成生产 Trace（20+ 工具，中位 2 轮/长尾 7 轮，工具扇出中位 2/长尾 21，Prompt 20K/长尾 60K），总结三大核心发现（§3.3）。</li>
+<li><strong>§4 Sutradhara Design &amp; Implementation</strong>：全文核心——Table 1 定义 5 个 API，分别详述 Prompt Splitting（§4.1）、Streaming Tool Dispatch（§4.2）、语义优先级 KV 淘汰与请求级 FIFO 调度（§4.3），以及 ~3.5k LoC vLLM 实现（§4.4）。</li>
+<li><strong>§5 Evaluation</strong>：评测配置（Qwen3-14B / Gemma-3-27B，§5.1）、端到端吞吐与 FTR 收益（§5.2）、PD 分离与 BFCL/SWE-Bench 泛化（§5.3）、三大模块逐项消融（§5.4，Table 2）。</li>
+<li><strong>§6 Comparison with Continuum</strong>：与同样做 Agentic KV 保持的 Continuum（TTL=6s）直接对比，FTR 进一步降低 17%。</li>
+<li><strong>§7 Related Work</strong>：用 Table 3 系统对比 Parrot、Murakkab、Autellix、Continuum、Conveyor 等同期工作。</li>
+<li><strong>§8 Conclusion</strong> &amp; <strong>Appendix A</strong>：总结全文，附录补充 CDF 分布、鲁棒性及编排-引擎耦合局限（A.3）。</li>
+</ul>
+<h3 id="sec-7-5-关键图表-阅读顺序-先看-figure-1-6-table-1-fi" class="heading-l3">5. 关键图表（阅读顺序：先看 Figure 1 &amp; 6 → Table 1 → Figure 5 vs 7 → Table 2）</h3>
+<ol>
+<li><strong>先看 Figure 1 &amp; Figure 6（请求内并行执行时间线）</strong>：一眼看懂“边解码边派发工具 + 边等工具边预填下一轮前缀”如何把串行长条压短。</li>
+<li><strong>再看 Table 1（5 个协同 API 定义）</strong>：<code>submit_partial_prefill</code>、<code>extend_prefill</code>、<code>register_streaming_callback</code>、<code>tag_kv_blocks</code>、<code>set_reuse_priority</code>——整篇系统的接口契约都在这一张表里。</li>
+<li><strong>再看 Figure 5 vs Figure 7（LRU 抖动 vs 语义淘汰）</strong>：直观对比默认 LRU 如何把刚算好的系统前缀踢出显存，以及 <code>RESPONSE → TOOL_OUTPUT → USER_QUERY → SYSTEM_PROMPT → PARTIAL_PREFILL</code> 淘汰序如何把 KV 命中率从 21.8% 拉到 44.6%。</li>
+<li><strong>最后看 Table 2（消融表）</strong>：看清每个优化点的真实贡献占比，避免高估单一技巧的收益。</li>
+</ol>
+<h3 id="step-1" class="heading-l3" data-step="1">6. 重点建议（第 1 步怎么分配精力）</h3>
+<ul>
+<li><strong>🔥 强烈建议精读</strong>：<strong>§3.3</strong>（三大瓶颈洞察）、<strong>§4</strong>（5 个 API + 三个核心机制，代码改动量小、最容易迁移到你们的 RL Rollout 引擎里）。</li>
+<li><strong>👀 扫一下就够</strong>：<strong>§2</strong>（vLLM 基础）、<strong>§5.3–§6</strong>（看懂 SWE-bench 收益受限的原因和 Table 2 消融数字即可）、<strong>§7</strong>（扫一眼 Table 3 定位同期竞品）。</li>
+</ul>
+<h3 id="sec-9-7-先修知识" class="heading-l3">7. 先修知识</h3>
+<ol>
+<li><strong>PagedAttention 与 Automatic Prefix Caching（APC）</strong>：理解 vLLM 如何按 KV Block 哈希复用公共前缀，以及默认的 LRU 淘汰策略。</li>
+<li><strong>First Token Rendered（FTR）vs. TTFT</strong>：在多轮工具 Agent 里，中间思考和工具调用对用户不可见，真正影响体验的是<strong>最终回复首字时间（FTR）</strong>。</li>
+<li><strong>Chunked Prefill / Continuous Batching（vLLM v1）</strong>：理解引擎如何在一个 step 内混排多个请求的 prefill 和 decode token。</li>
+</ol>
+<h3 id="sec-10-8-值不值得读-ai-infra-k8s-ray-视角" class="heading-l3">8. 值不值得读（AI Infra / K8s + Ray 视角）</h3>
+<p><strong>值得精选精读（P0 推理侧补充）</strong>。虽然它不涉及 K8s 调度或 RL 训练，但你们一旦在 <code>verl</code>/Ray 里跑多轮 Agentic RL，<strong>Rollout 阶段本质上就是高并发的 Agentic Inference</strong>：</p>
+<ol>
+<li><strong>可直接借用的微优化</strong>：其“语义优先级 KV 淘汰”和“流式工具派发”可以直接迁移到 Agentic RL 的 vLLM Rollout 引擎中（尤其适合将 GRPO 同组共享的 <code>SYSTEM_PROMPT</code> / <code>REPO_CONTEXT</code> 设为最高保留优先级，避免长尾容器等待期间被 LRU 驱逐）。</li>
+<li><strong>明确区分研究边界</strong>：它只解决了单机 Serving 引擎与编排器之间的交互，完全没有碰跨机集群调度、K8s 容器生命周期与 RL 训练侧耦合——读完它能帮你和 mentor 清晰划定“Serving 层微优化 vs. K8s+Ray 集群层调度”的边界。</li>
+</ol>
+<hr class="section-divider">
+<h2 id="step-1" class="heading-l2" data-step="1">第 1 步：分节精读</h2>
+<h3 id="sec-12-1-introduction-扫一下就够" class="heading-l3">§1 Introduction（扫一下就够）</h3>
+<p>本节指出多轮工具调用型 Agent 正在取代单轮问答成为生产主流，用户体感延迟从传统的单次 TTFT 演变为跨多轮 LLM 调用与工具执行的<strong>最终回复首字渲染时间（FTR）</strong>。作者通过生产级 Trace 揭示了三大瓶颈——工具调用占 FTR 的 30–85%、串行编排浪费了 50–80% 的预填充与解码重叠机会、以及无感知 LRU 引发 KV 缓存抖动——并将根因归结为编排器与 Serving 引擎互为黑盒。基于此，论文提出通过 5 个轻量协同 API 改造 vLLM（不足 3,500 行代码）的 Sutradhara 系统，在同等中位 FTR 下提升 77% 吞吐负载；接下来 §2 将先铺垫 Agent 推理循环与 Serving 引擎的背景结构。</p>
+<hr class="section-divider">
+<h3 id="sec-13-2-background-扫一下就够" class="heading-l3">§2 Background（扫一下就够）</h3>
+<p>本节简要对比了单轮推理与多轮 Agent 推理的范式差异，并用 Figure 2 拆解了标准 Agent 服务架构的三层组件：负责批处理与显存管理的 <strong>LLM Serving Engine</strong>（如 vLLM/SGLang）、负责 Python <code>asyncio</code> 事件循环与 Prompt 拼装的 <strong>Orchestrator</strong>、以及异步并发的 <strong>Tool Execution Layer</strong>。当前架构下，引擎将每次 LLM 调用视为完全孤立的无状态请求，编排器则严格串行执行“Prefill → Decode → 全部 Tool 完成 → 下一轮 Prefill”，导致语义信息与执行窗口被人为割裂。铺垫完架构背景后，§3 立即用 6,000 条真实生产架构下的 Trace 数据量化这些瓶颈有多严重。</p>
+<hr class="section-divider">
+<h3 id="sec-14-3-analysis-重点精读" class="heading-l3">§3 Analysis（🔥 重点精读）</h3>
+<h4 id="sec-15-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ul>
+<li><strong>Production-scale synthetic trace characterization</strong>: The authors profile 6,000 agentic requests on an enterprise platform integrating 20+ tools (validated against live customer traffic), introducing <strong>First Token Rendered (FTR)</strong>, <strong>Iteration Depth</strong>, and <strong>Tool Call Fan-Out</strong> as core performance metrics (§3.1–§3.2).</li>
+<li><strong>Asymmetric compute profile across iterations</strong>: Intermediate iterations generate roughly 5× fewer tokens than the final iteration over ~20K-token prompts (up to 60K in the tail), rendering intermediate turns predominantly <strong>prefill-bound</strong> while the final turn is <strong>decode-bound</strong> (§3.2).</li>
+<li><strong>Finding 1 — Heavy-tailed tool latency dominates tail FTR</strong>: While tool execution accounts for 32% of median FTR, it surges to 61% at P90 and 85% at P99, with normalized per-tool P90 latency spanning 1.60–3.28× P50—rendering tool-duration prediction (and thus TTL-based KV pinning) unreliable in practice (§3.3).</li>
+<li><strong>Finding 2 — Two unexploited intra-request parallelism windows</strong>: Between 50% and 80% of iteration <span class="math-inline">\(i+1\)</span>&#x27;s prompt (system instructions, history, templates) is independent of iteration <span class="math-inline">\(i\)</span>&#x27;s tool outputs (prefill–tool overlap), and multi-tool JSON arrays can be dispatched incrementally upon each closing brace <code>}</code> rather than awaiting full decode (decode–tool overlap) (§3.3).</li>
+<li><strong>Finding 3 — Cascading KV cache thrashing under workload-agnostic LRU</strong>: Under concurrent multi-turn traffic, standard LRU evicts blocked first-iteration contexts (<span class="math-inline">\(R_{11}, R_{31}\)</span>) to accommodate newly arriving second iterations (<span class="math-inline">\(R_{22}\)</span>), triggering a cascading recomputation chain despite substantial inter- and intra-request prefix reuse (§3.3, Figure 5).</li>
+</ul>
+<h4 id="sec-16-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>在 AI Infra 视角下，§3 是整篇论文立论最扎实的一节：它打破了“Serving 优化只盯 GPU 算子、工具调用只是轻量 I/O”的刻板印象。类比你们的 <strong>Agentic RL Rollout（如 <code>verl</code>/SkyRL 跑多轮 SWE-bench 或 Search Agent）</strong>：一个 Trajectory 里的中间轮次输入极长（~20K tokens）、输出极短（只吐出几十个 token 的 JSON 工具调用），属于典型 <strong>Prefill-bound</strong>；而一旦进到外部工具/沙箱执行，延迟呈现极强的重尾方差（P90 可达 P50 的 3.28 倍）。更致命的是，当 GPU 上并发跑几十条 Rollout 时，某条 Trajectory 刚做完第 1 轮在等工具返回，它的 KV Block 就会因为“最近没被访问”被 vLLM 默认的 LRU 踢出 HBM，等工具回来做第 2 轮时又得全量重算 Prefill，并反过来把别人正在等工具的 KV 踢出去——这就是 Figure 5 揭示的<strong>级联缓存抖动（Cascading Eviction）</strong>。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：工具执行是尾延迟的绝对主导（P99 占 85% FTR），且长尾波动不可预测；同时单请求内部存在巨大的“预填-工具”和“解码-工具”重叠空间，以及被 LRU 破坏的跨轮/跨请求前缀复用潜力。</li>
+<li><span class="tag tag-proven">实验证明的</span>：Figure 3(a–f) 给出了 6,000 条 Trace 的完整 CDF 与 6 个代表性工具的归一化箱线图，确凿证明了中位 2 轮/长尾 7 轮、中位扇出 2/长尾 21、以及工具耗时 P90 达 1.60–3.28× P50 的重尾特征；Figure 4 实测出 50–80% 的下一轮 Prompt 前缀与工具输出无关。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：第一，出于隐私（eyes-off）限制，论文分析的是<strong>合成企业用户与数据</strong>（虽声称在真实生产流量上验证过结论，但未公开两者分布偏差）；第二，§3.3 明确假设<strong>纯 HBM KV 缓存</strong>（未建模 CPU DRAM/SSD 卸载如 LMCache/Mooncake 的 PCIe 带宽与预取代价）；第三，企业 Copilot 场景下<strong>每轮 System Prompt 会随上一轮调用的工具动态变化</strong>，这既是 Prompt Splitting 收益高的原因，也意味着它在严格追加式（append-only）的代码 Agent 上收益特征会完全不同（§5.3 印证了这一点）。</li>
+</ul>
+<p>既然 §3 已经把“黑盒隔离导致的三大病根”诊断清楚，§4 便顺理成章地提出用 5 个轻量协同 API 打破编排器与引擎的边界。</p>
+<h4 id="sec-17-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>核心 Trace 分布（6,000 条企业级多工具请求，20+ 工具，Figure 3）</strong>：</li>
+<li>迭代深度（Iteration Depth）：中位数 <code>2</code> 轮（1 轮中间 + 1 轮最终），长尾最高 <code>7</code> 轮。</li>
+<li>单轮工具扇出（Tool Call Fan-Out）：中位数 <code>2</code> 个，长尾最高 <code>21</code> 个。</li>
+<li>Prompt 长度：中位数约 <code>20K</code> tokens，长尾最高 <code>3×</code>（~60K tokens）；中间轮次生成长度比最终轮次低约 <code>5×</code>。</li>
+<li>工具耗时占 FTR 比例：P50 <code>32%</code> → P90 <code>61%</code> → P99 <code>85%</code>；单工具归一化延迟 P75 为 <code>1.23–1.52×</code> P50，P90 为 <code>1.60–3.28×</code> P50。</li>
+<li>工具无关前缀占比（Figure 4）：<code>50%–80%</code>（仅末尾 <code>20%–50%</code> 依赖工具结果）。</li>
+<li><strong>串行 FTR 延迟分解公式（便于理解 §3 与 §4 的关键路径压缩）</strong>：</li>
+</ul>
+<div class="math-block">\[
+T_{\text{FTR}}^{\text{seq}} = \sum_{i=1}^{N-1} \left( T_{P_i} + T_{D_i} + \max_{j \in \mathcal{T}_i} T_{\text{tool}}^{(i,j)} \right) + T_{P_N}
+\]</div>
+<ul>
+<li><span class="math-inline">\(N\)</span>：单次 Agent 请求的总 LLM 迭代轮数（Iteration Depth）；</li>
+<li><span class="math-inline">\(T_{P_i}, T_{D_i}\)</span>：第 <span class="math-inline">\(i\)</span> 轮的 Prefill 耗时与 Decode 耗时；</li>
+<li><span class="math-inline">\(\mathcal{T}_i\)</span>：第 <span class="math-inline">\(i\)</span> 轮派发的并发工具集合，<span class="math-inline">\(T_{\text{tool}}^{(i,j)}\)</span> 为第 <span class="math-inline">\(j\)</span> 个工具的执行耗时；</li>
+<li><span class="math-inline">\(T_{P_N}\)</span>：最终轮次（生成用户可见回答）的 Prefill 耗时（其后第一个 Decode token 即触发 FTR）。</li>
+</ul>
+<h4 id="sec-18-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>First Token Rendered (FTR)</strong>：最终回复首字渲染时间。语境：多轮 Agent 中替代单轮 TTFT 的用户体感延迟核心指标。</li>
+<li><strong>Tool Call Fan-Out</strong>：单轮工具调用扇出度。语境：同一迭代内 LLM 一次性并发触发的工具数量（长尾可达 21）。</li>
+<li><strong>Cache Thrashing</strong>：缓存抖动。语境：并发多轮请求下，LRU 盲目驱逐正在等工具的上下文 KV，引发级联重算。</li>
+<li><strong>Heavy-tailed Latency</strong>：重尾延迟。语境：工具执行耗时在 P90/P99 急剧放大，导致基于均值的固定 TTL 预测失效。</li>
+<li><strong>Eyes-off Data</strong>：不可见/隐私隔离数据。语境：云厂商因客户隐私无法直接读取真实 Prompt Token，故采用合成企业环境复现生产负载。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-19-4-sutradhara-design-and-implementati" class="heading-l3">§4 Sutradhara: Design and Implementation（🔥 重点精读）</h3>
+<h4 id="sec-20-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ul>
+<li><strong>Thin 5-API co-design contract (Table 1)</strong>: Sutradhara bridges the orchestrator and vLLM v1 scheduler without model or kernel changes via five APIs: <code>submit_partial_prefill()</code>, <code>extend_prefill()</code>, <code>register_streaming_callback()</code>, <code>tag_kv_blocks()</code>, and <code>set_reuse_priority()</code>.</li>
+<li><strong>Prompt Splitting for prefill–tool overlap (§4.1)</strong>: Once iteration <span class="math-inline">\(i\)</span>&#x27;s decode finishes, the orchestrator splits iteration <span class="math-inline">\(i+1\)</span>&#x27;s prompt at the template boundary, eagerly prefills the tool-independent prefix <span class="math-inline">\(P_{(i+1)a}\)</span> (returning a continuation handle and pinning its KV blocks), and later splices the tool-dependent suffix <span class="math-inline">\(P_{(i+1)b}\)</span> via <code>extend_prefill()</code>—discarding pinned blocks if tools fail or time out.</li>
+<li><strong>Streaming Tool Dispatch for decode–tool overlap (§4.2)</strong>: Through token-level callbacks (<code>register_streaming_callback()</code>), a streaming JSON parser on the orchestrator detects each completed tool call object (closing <code>}</code>) mid-decode and dispatches it immediately, shrinking critical-path tool time especially under high fan-out.</li>
+<li><strong>Semantic KV tagging &amp; 5-tier priority eviction (§4.3)</strong>: The orchestrator annotates KV blocks (<code>RESPONSE</code>, <code>TOOL_OUTPUT_ITER_i</code>, <code>USER_QUERY</code>, <code>SYSTEM_PROMPT</code>, <code>PARTIAL_PREFILL</code>); under memory pressure, the scheduler evicts lowest-priority tiers first (with LRU tiebreaking within a tier), breaking the cascading eviction cycle of Figure 5.</li>
+<li><strong>Request-aware global FIFO &amp; lightweight implementation (§4.3–§4.4)</strong>: Sutradhara schedules LLM calls in global FIFO order by <em>agentic request arrival time</em> to avoid unfairness across multi-turn requests, implemented in ≈3,500 lines of Python atop vLLM v0.11.0 with heartbeat-based membership.</li>
+</ul>
+<h4 id="sec-21-架构与协同流程图-5-个-api-串起-orchestrator-与-v" class="heading-l4">架构与协同流程图（5 个 API 串起 Orchestrator 与 vLLM）</h4>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    subgraph ORCH[&quot;Agent Orchestrator (Python asyncio)&quot;]
+        TPL[&quot;Prompt Template &amp; Slice Identifier&quot;]
+        JSON[&quot;Streaming JSON Parser&quot;]
+        META[&quot;Semantic Context &amp; Iteration Tracker&quot;]
+        TOOLS[&quot;Async Tool Execution Layer (20+ Tools)&quot;]
+    end
+
+    subgraph ENGINE[&quot;vLLM v0.11.0 Engine (v1 Scheduler + APC)&quot;]
+        DEC[&quot;Decode Engine (Token-by-Token)&quot;]
+        PRE[&quot;Chunked Prefill &amp; Continuation Splicer&quot;]
+        KVM[&quot;5-Tier Priority KV Cache Manager&quot;]
+        SCHED[&quot;Request-Aware Global FIFO Scheduler&quot;]
+    end
+
+    DEC --&gt;|&quot;1. register_streaming_callback()&quot;| JSON
+    JSON --&gt;|&quot;Dispatch on closing brace&quot;| TOOLS
+    TPL --&gt;|&quot;2. submit_partial_prefill() -&gt; handle&quot;| PRE
+    TOOLS --&gt;|&quot;Tool Outputs Return&quot;| TPL
+    TPL --&gt;|&quot;3. extend_prefill(handle, suffix)&quot;| PRE
+    META --&gt;|&quot;4. tag_kv_blocks() (5 semantic tags)&quot;| KVM
+    META --&gt;|&quot;5. set_reuse_priority() (pin partial/sys)&quot;| KVM
+    SCHED --&gt; PRE
+    SCHED --&gt; DEC
+    PRE &lt;--&gt; KVM</pre></div></div>
+<h4 id="sec-22-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果把传统“编排器 + vLLM”比作<strong>只会发快递、不互通状态的甲乙方</strong>，Sutradhara 的 5 个 API 就像给双方装了一套<strong>轻量级共享看板</strong>。它包含三个非常干净的微架构机制：</p>
+<ol>
+<li><strong>Prompt Splitting（工具期抢跑 Prefill）</strong>：趁第 <span class="math-inline">\(i\)</span> 轮工具还在外面跑，编排器把第 <span class="math-inline">\(i+1\)</span> 轮中 50–80% 不依赖工具结果的前缀 <span class="math-inline">\(P_{2a}\)</span> 先塞给 vLLM 做预填充并拿到一个 <code>continuation handle</code>，同时把它钉死在最高优先级；等工具结果回来，再调 <code>extend_prefill()</code> 把后缀 <span class="math-inline">\(P_{2b}\)</span> 拼接上去接着做 Decode。类比到 Agentic RL Rollout：当沙箱容器正在跑 <code>pytest</code> 时，如果下一轮 Prompt 包含固定的反思指令或环境模板，GPU 就可以提前把前缀算好。</li>
+<li><strong>Streaming Tool Dispatch（解码期流式派发）</strong>：vLLM 每吐出一个 token 就回调编排器的流式 JSON 解析器；只要第一个工具对象的右大括号 <code>}</code> 闭合，不等后面 5 个工具解码完就立刻异步发出。这直接把“Decode + Tool”从串行压成了流水线重叠。</li>
+<li><strong>语义优先级 KV 淘汰 + 请求级 FIFO</strong>：vLLM 自己根本分不清哪个 KV Block 是“写完就废的最终回复”，哪个是“所有请求共用的 System Prompt”，哪个是“刚抢跑算好、两秒后就要续写的 Partial Prefill”。通过 <code>tag_kv_blocks()</code> + <code>set_reuse_priority()</code>，引擎建立起 5 级淘汰序，先杀毫无复用价值的 <code>RESPONSE</code> 和容易失效的 <code>TOOL_OUTPUT</code>，死保 <code>SYSTEM_PROMPT</code> 与 <code>PARTIAL_PREFILL</code>。</li>
+</ol>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：仅需 5 个零模型侵入、零算子改动的薄 API 和 ~3,500 行 Python，即可同时打通预填-工具重叠、解码-工具重叠和语义 KV 防抖动，且易于迁移到 SGLang/TensorRT-LLM 与 LangGraph/AutoGen。</li>
+<li><span class="tag tag-proven">实验证明的</span>：§5 的端到端与消融实验验证了三个模块确实都能独立带来正收益（且无精度损失），KV 全局命中率翻倍。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：第一，<strong>Partial Prefill 的 Pinning 死锁/显存枯竭风险</strong>未充分讨论——如果高并发下大量请求同时处于 <code>PARTIAL_PREFILL</code> 最高优先级且后端工具集体慢响应，HBM 可能被钉死导致新请求饿死（论文仅提到工具超时后由编排器主动释放，但未给出显存水位阈值或降级退避策略）；第二，<strong>工具输出破坏前缀的场景</strong>：§4.3 自己提到如果下一轮 System Prompt 变了，旧的 <code>TOOL_OUTPUT_ITER_i</code> 会失效，但多轮追加式对话里如果系统提示不变，<code>TOOL_OUTPUT</code> 其实是下一轮的必用前缀，此时将其排在第二易淘汰位可能会误伤长轨迹（如 20 轮 SWE-bench）；第三，token 级回调（<code>register_streaming_callback</code>）在超高并发 Python <code>asyncio</code> 编排器下是否会带来 GIL/事件循环开销，论文没有单独压测 CPU 开销。</li>
+</ul>
+<p>设计方案已经落地为 5 个 API 与 ~3.5k LoC 代码，接下来 §5 将用生产 Trace、开源基准和逐项消融检验它的真实收益与边界。</p>
+<h4 id="sec-23-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>5 个协同 API（Table 1）</strong>：<code>submit_partial_prefill()</code>、<code>extend_prefill()</code>、<code>register_streaming_callback()</code>、<code>tag_kv_blocks()</code>、<code>set_reuse_priority()</code>。</li>
+<li><strong>5 级 KV 淘汰优先级序（从先淘汰到最后淘汰，同级内按 LRU 打破平局）</strong>：</li>
+</ul>
+<div class="math-block">\[
+\text{RESPONSE} \longrightarrow \text{TOOL\_OUTPUT} \longrightarrow \text{USER\_QUERY} \longrightarrow \text{SYSTEM\_PROMPT} \longrightarrow \text{PARTIAL\_PREFILL}
+\]</div>
+<ul>
+<li><code>RESPONSE</code>：最终用户可见输出 token，无后续复用价值，最先驱逐；</li>
+<li><code>TOOL_OUTPUT</code>（<code>TOOL_OUTPUT_ITER_i</code>）：仅当后续轮次共享相同 System Prompt 时可请求内复用；</li>
+<li><code>USER_QUERY</code>：单请求内跨轮次共享的用户上下文；</li>
+<li><code>SYSTEM_PROMPT</code>：可跨请求高频复用的系统指令与格式模板；</li>
+<li><code>PARTIAL_PREFILL</code>：已提交但等待工具输出拼接的半成品预填充 KV，在 <code>extend_prefill()</code> 完成前保持最高优先级。</li>
+<li><strong>单轮关键路径压缩模型（对比 Figure 6a 与 Figure 6c）</strong>：</li>
+</ul>
+<div class="math-block">\[
+T_{\text{iter}, i}^{\text{SD}} \approx T_{P_{ib}} + \max\!\left(T_{D_i},\; T_{\text{stream-tools}, i}\right) + \max\!\left(T_{P_{(i+1)a}},\; T_{\text{rem-tools}, i}\right)
+\]</div>
+<ul>
+<li><span class="math-inline">\(T_{P_{ib}}\)</span>：依赖上一轮工具输出的后缀预填充时间；</li>
+<li><span class="math-inline">\(T_{\text{stream-tools}, i}\)</span>：在 Decode 期间流式提前触发的工具耗时，与 <span class="math-inline">\(T_{D_i}\)</span> 重叠；</li>
+<li><span class="math-inline">\(T_{P_{(i+1)a}}\)</span>：下一轮工具无关前缀的抢跑预填充时间，与剩余工具等待时间 <span class="math-inline">\(T_{\text{rem-tools}, i}\)</span> 重叠。</li>
+<li><strong>实现规模</strong>：约 <code>3,500</code> 行 Python 代码，基于 <code>vLLM v0.11.0</code>（v1 scheduler），默认开启 Chunked Prefill + Automatic Prefix Caching（APC）。</li>
+</ul>
+<h4 id="sec-24-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>Continuation Handle</strong>：续写句柄。语境：<code>submit_partial_prefill()</code> 返回的标识符，供后续 <code>extend_prefill()</code> 精准定位已钉住的 KV Block 并拼接后缀。</li>
+<li><strong>Splicing (Prompt Splicing)</strong>：提示词/KV 拼接。语境：将工具返回结果对应的后缀 token 挂载到已预填好的工具无关前缀 KV 之上。</li>
+<li><strong>Streaming JSON Parser</strong>：流式 JSON 解析器。语境：在 Decode 尚未结束时逐 token 增量解析结构化工具调用对象，一见闭合 <code>}</code> 即触发派发。</li>
+<li><strong>Tiebreaker</strong>：平局决胜规则。语境：KV 淘汰在同一语义优先级层内，仍使用 LRU 顺序决定先驱逐哪个 Block。</li>
+<li><strong>Non-clairvoyant Scheduling</strong>：非先知调度。语境：引擎无法预知多轮 Agent 未来还要调多少轮 LLM，文中用请求级全局 FIFO 保障公平，并将更复杂的防饥饿调度（如 Autellix）留作未来工作。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-25-5-evaluation-重点精读" class="heading-l3">§5 Evaluation（🔥 重点精读）</h3>
+<h4 id="sec-26-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ul>
+<li><strong>Substantial throughput–latency frontier gains (§5.2, Figure 8)</strong>: On 1× A100-80GB serving Qwen3-14B with production traces, Sutradhara shifts the serving capacity curve to the top-left—sustaining up to <strong>77% higher load</strong> at the same P50 FTR (38s), or reducing P50 FTR by up to <strong>15%</strong> and P50 E2E latency by up to <strong>11%</strong> at fixed load (with up to 45% higher load / 11%–16% lower FTR at P90).</li>
+<li><strong>Topology and model generalizability (§5.3, Figure 9a–b)</strong>: Without modification, Sutradhara transfers to 2-GPU NVLink Prefill–Decode (PD) disaggregated serving (12%–16% P50/P90 FTR reduction at 0.015–0.025 QPS) and to a larger, compute-heavier Gemma-3-27B model (13.3% P50 FTR and 9.2% E2E reduction, slightly smaller because slower LLM compute shrinks the tool-time window from 12.9% to 9.0%).</li>
+<li><strong>Open-source benchmark reality check (§5.3, Figure 9c)</strong>: On BFCL v4 Web Search (mean 4.23 turns, fan-out ≈ 2) and SWE-Bench (mean 20.0 turns, fan-out ≈ 2), P50 FTR reductions are more modest (<strong>7.2%–10.0%</strong> and <strong>8.2%–13.2%</strong>, respectively) because low fan-out limits decode–tool overlap and strictly append-only prompts are already largely prefix-cached from prior turns.</li>
+<li><strong>Honest ablation breakdown (§5.4, Table 2 &amp; Figure 11)</strong>: At 0.0075 QPS, Streaming Dispatch contributes the largest FTR gain (<strong>+8.3%</strong> incremental), followed by Prompt Splitting (<strong>+6.1%</strong>) and Semantic KV Cache Management (<strong>+1.8%</strong>), totaling <strong>+16.2% FTR / +10.8% E2E</strong>, while doubling global KV cache hit rate from <strong>21.8% to 44.6%</strong>.</li>
+</ul>
+<h4 id="sec-27-主结果与消融图-table-2-0-0075-qps-下各模块累积延迟收" class="heading-l4">主结果与消融图（Table 2：0.0075 QPS 下各模块累积延迟收益）</h4>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">xychart-beta
+    title &quot;Ablation at 0.0075 QPS: Median FTR (Bar) vs E2E (Line) in Seconds&quot;
+    x-axis [&quot;Baseline&quot;, &quot;+PS&quot;, &quot;+PS+DS&quot;, &quot;+PS+DS+KV&quot;]
+    y-axis &quot;Latency (s)&quot; 25 --&gt; 65
+    bar [37.45, 35.17, 32.07, 31.39]
+    line [61.57, 59.39, 56.03, 54.93]</pre></div></div>
+<h4 id="sec-28-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§5 的实验设计非常坦诚，尤其是 <strong>Table 2 消融</strong>和 <strong>Figure 9(c) 开源基准测试</strong>，对 AI Infra 工程师判断“哪些技巧值得搬进自家系统”极具参考价值。首先看核心结论：在生产高扇出 Trace 上，<strong>流式工具派发（+DS，+8.3% FTR）是最大功臣</strong>，其次是 <strong>Prompt Splitting（+PS，+6.1% FTR）</strong>，而 <strong>语义 KV 淘汰（+KV）虽然把全局 KV 命中率从 21.8% 猛拉到 44.6%（Figure 11，Depth 1 更是从 20% 拉到 57%），但在 0.0075 QPS 低负载下对端到端延迟的边际贡献只有 +1.8%</strong>——因为此时单卡 Decode 仍占 E2E 大头，且低负载下显存竞争还没到最惨烈的程度。</p>
+<p>对你们的 <strong>Agentic RL Rollout（如 SWE-bench 编码任务）</strong> 最有警醒意义的是 §5.3 的坦白：在严格追加式（append-only）、低扇出（~2）的 SWE-Bench 上，收益从 15.3% 降到了 8.2%–13.2%，因为上一轮的前缀本来就已经在 APC 缓存里了，Prompt Splitting 没那么多“全新但工具无关的模板前缀”可抢跑！这恰好印证了：在编码类 RL Rollout 中，<strong>KV 防驱逐（特别是保住 GRPO 同组共享前缀与长轨迹上下文）</strong>与<strong>跨节点/跨容器调度</strong>的权重会远高于企业 Copilot 里的 Prompt Splitting。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：Sutradhara 在单卡混部、双卡 PD 分离、不同模型（Qwen3-14B / Gemma-3-27B）以及开源 Agent 基准（BFCL v4 / SWE-Bench）上均能稳定改善吞吐-延迟前沿。</li>
+<li><span class="tag tag-proven">实验证明的</span>：Figure 8 证明同 P50 FTR 负载 +77% / 同负载 FTR −15%；Table 2 证明三项技术叠加达 +16.2% FTR 与 +10.8% E2E；Figure 11 证明全局 KV 命中率 21.8% → 44.6%；Figure 9(a–c) 证明 PD 分离下 −12% 至 −16%、SWE-Bench 下 −8.2% 至 −13.2%。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：第一，<strong>实验规模极小且为 Trace 回放</strong>：仅在 1–2 张 A100-80GB 上用 120 条抽样请求做 Poisson 到达回放，工具耗时是按原 Trace 比例归一化模拟的，<strong>没有真实执行 Docker/K8s 沙箱</strong>，因此完全没暴露出真实容器冷启动、CPU/内存争抢或网络抖动对端到端调度的冲击；第二，<strong>缺少高负载下的 KV 消融</strong>：Table 2 只在最低负载 <code>0.0075 QPS</code> 做消融（此时 KV 仅贡献 +1.8%），并未展示在 <code>0.0125–0.015 QPS</code> 显存打满时语义 KV 淘汰的真实贡献（合理推断高负载下 KV 贡献会远大于 1.8%，否则很难解释 77% 的吞吐提升）；第三，正文 §5.2 写测试负载为 <code>0.0075, 0.01, 0.0125 and 0.0015 QPS</code>（<code>0.0015</code> 应为 <code>0.015</code> 的笔误，与 Figure 8 纵轴 <code>15.0 × 10^-3</code> 对应），且 Figure 8 标注 P90 负载提升为 <code>39%</code>（正文称 <code>up to 45%</code>），阅读时需以图表实测为准。</li>
+</ul>
+<p>验证完相对默认 vLLM 的全面领先后，§6 将 Sutradhara 与同期同样关注多轮 Agent KV 保持的代表工作 Continuum 正面交锋。</p>
+<h4 id="sec-29-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>实验基线与配置</strong>：<code>Qwen3-14B</code>（BF16，128K 上下文）+ <code>Gemma-3-27B</code>；<code>1× A100-80GB</code>（混部，Chunk Size <code>256</code>）与 <code>2× A100-80GB NVLink</code>（PD 分离）；Baseline 已开启 vLLM APC、Chunked Prefill 及请求级 FIFO 调度。</li>
+<li><strong>生产 Trace 主结果（Figure 8）</strong>：</li>
+<li>同 P50 FTR（<code>38s</code>）：吞吐负载 <strong><code>+77%</code></strong>；同负载：P50 FTR <strong><code>-15%</code></strong>，P50 E2E <strong><code>-11%</code></strong>（同 P50 E2E 负载 <strong><code>+45%</code></strong>）。</li>
+<li>P90 尾延迟：图 8 标注同 P90 FTR 负载 <strong><code>+39%</code></strong>（正文称最高 <code>45%</code>），同负载 P90 FTR <strong><code>-11%</code> 至 <code>-16%</code></strong>，P90 E2E <strong><code>-9%</code></strong>。</li>
+<li><strong>泛化性结果（Figure 9）</strong>：</li>
+<li>PD 分离（0.015 / 0.025 QPS）：P50 &amp; P90 FTR 降低 <strong><code>12%–16%</code></strong>（如 0.015 QPS 下 P50 <code>37.3s → 31.7s</code>，P90 <code>57.9s → 48.4s</code>）。</li>
+<li>Gemma-3-27B（0.0075 QPS）：P50 FTR <strong><code>-13.3%</code></strong>，E2E <strong><code>-9.2%</code></strong>（Prefill 慢 <code>1.34×</code>，Decode 慢 <code>1.60×</code>）。</li>
+<li>开源基准：BFCL v4 P50 FTR <strong><code>-7.2%</code> 至 <code>-10.0%</code></strong>（1.5 QPS 达 <code>-10.0%</code>）；SWE-Bench P50 FTR <strong><code>-8.2%</code> 至 <code>-13.2%</code></strong>（0.05 QPS 达 <code>-13.2%</code>）。</li>
+<li><strong>消融与缓存命中率（Table 2 &amp; Figure 11）</strong>：</li>
+<li><code>Baseline</code> (<code>37.45s</code> FTR / <code>61.57s</code> E2E) → <code>+PS</code> (<code>+6.1%</code> / <code>+3.5%</code>) → <code>+PS+DS</code> (<code>+14.4%</code> / <code>+9.0%</code>) → <code>+PS+DS+KV</code> (<code>+16.2%</code> / <code>+10.8%</code>)。</li>
+<li>全局 KV 命中率：<strong><code>21.8% → 44.6%</code></strong>（Depth 0: <code>23% → 33%</code>；Depth 1: <code>20% → 57%</code>；Depth 2: <code>27% → 54%</code>）。</li>
+</ul>
+<h4 id="sec-30-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>Serving Capacity Curve</strong>：服务容量曲线。语境：以吞吐 QPS 为纵轴、延迟为横轴的权衡曲线，越靠左上角代表吞吐-延迟前沿越优。</li>
+<li><strong>Disaggregated Serving (PD Disaggregation)</strong>：预填充-解码分离部署。语境：将 Prefill 与 Decode 拆到独立 GPU 节点上（本文用双 A100 NVLink 验证优化可无修改迁移）。</li>
+<li><strong>Strictly Append-Only Prompt</strong>：严格追加式提示词。语境：如 SWE-Bench/BFCL 中每轮仅在末尾追加新观察而不改前面 System Prompt，会缩小 Prompt Splitting 的抢跑空间。</li>
+<li><strong>Stratified Sample</strong>：分层抽样。语境：从 6,000 条 Trace 中按高扇出特征分层抽取 120 条用于主实验，并在附录用 60 条中位扇出子集做稳健性复验。</li>
+<li><strong>Critical Path Tool Time</strong>：关键路径工具耗时。语境：扣除与 Decode/Prefill 重叠部分后，真正阻塞请求前进的净工具等待时间。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-31-6-comparison-with-concurrent-works-扫" class="heading-l3">§6 Comparison with Concurrent Works（扫一下就够）</h3>
+<p>本节将 Sutradhara 与同期工作 <strong>Continuum</strong>（按生产均值配置固定 <code>TTL = 6s</code> 钉住 KV 缓存）直接对比（Figure 12），结果显示 Sutradhara 将中位 FTR 进一步降低了 <strong>17%</strong>。核心原因在于 Continuum 只缓解了缓存抖动，既没有做预填/解码与工具的重叠执行，其固定 TTL 机制又在工具耗时重尾方差下极易误判（设短了照样被驱逐，设长了白占显存）；而 Sutradhara 的语义优先级淘汰对工具耗时方差天然免疫。对比完最直接的竞品后，§7 将视野拉宽到整个 Agent 框架与系统优化生态。</p>
+<hr class="section-divider">
+<h3 id="sec-32-7-related-work-扫一下就够" class="heading-l3">§7 Related Work（扫一下就够）</h3>
+<p>本节将相关工作分为“Agent 开发框架”（LangGraph、AutoGen、DSPy、Palimpzest，均将 LLM 引擎当黑盒）与“Agent 系统优化”两类，并用 <strong>Table 3</strong> 清晰定位了 Sutradhara 的生态位：Parrot/Murakkab 依赖静态 DAG 无法处理动态多工具循环，Autellix/KVFlow/Circinus/DroidSpeak 忽视了工具耗时主导问题，Continuum 依赖不稳定的 TTL 预测，而 Conveyor 的“解码中途部分执行工具”对需要完整参数的现实工具不可行。Sutradhara 是表 3 中唯一同时覆盖动态多工具、语义 KV 管理、解码-工具重叠与预填-工具重叠四项能力的系统；随后 §8 与附录收束全文并坦承局限。</p>
+<hr class="section-divider">
+<h3 id="sec-33-8-conclusion-appendix-a-扫一下就够" class="heading-l3">§8 Conclusion &amp; Appendix A（扫一下就够）</h3>
+<p>§8 总结了黑盒解耦带来的三大瓶颈以及 Sutradhara 通过编排-引擎协同实现最高 77% 吞吐提升的价值。<strong>Appendix A</strong> 补充了三项关键信息：A.1（Figure A.1）给出完整 CDF，证实 Sutradhara 在 <code>0.0125 QPS</code> 下的 P50 FTR（37s）甚至优于 Baseline 在 <code>0.01 QPS</code> 下的 40s（即 +25% 持续容量）；A.2（Figure A.2）在 60 条中位扇出子集上复现了 17–18% 的 FTR 降幅，证明收益非高扇出抽样假象；A.3 则非常诚实地指出了核心权衡——<strong>5 个协同 API 引入了编排器与 Serving 引擎的紧耦合版本依赖</strong>，升级任一层都必须协同发版，牺牲了黑盒架构的即插即用灵活性。</p>
+<hr class="section-divider">
+<h2 id="step-2" class="heading-l2" data-step="2">第 2 步：输出与复盘</h2>
+<h3 id="sec-35-1-takeaway-ai-infra-视角" class="heading-l3">1. Takeaway（AI Infra 视角）</h3>
+<ol>
+<li><strong>多轮 Agent 的性能瓶颈已经越过“单层边界”</strong>：仅优化 vLLM 算子或仅优化编排器异步 I/O 都碰不到单请求内并行度（Prefill/Decode 与 Tool 重叠），必须用<strong>薄且带语义的跨层契约</strong>（Thin Semantic API）打破黑盒隔离。</li>
+<li><strong>LRU 在多轮并发 Agent 负载下是结构性失效的</strong>：只要请求会在工具/沙箱等待期挂起数秒，按“最近访问时间”驱逐就必然误杀即将复用的活跃上下文；相比猜时间的 TTL（Continuum），<strong>语义优先级淘汰</strong>（区分瞬态输出、历史上下文、共享前缀与在途预填充）在重尾方差下稳健得多。</li>
+<li><strong>Workload 形态决定优化优先级</strong>：企业多工具 Copilot（高扇出、动态 System Prompt）吃满 Streaming Dispatch 和 Prompt Splitting 红利；而编码类长轨迹 Agent（低扇出、严格追加式 Prompt）的瓶颈更偏向 <strong>KV 留存与外部环境调度</strong>，切忌把所有 Agent 场景一概而论。</li>
+</ol>
+<h3 id="sec-36-2-我能用上什么-针对当前-k8s-ray-verl-skyrl-age" class="heading-l3">2. 我能用上什么（针对当前 K8s + Ray + <code>verl</code>/SkyRL Agentic RL 项目）</h3>
+<p>在你们的 Agentic RL 架构中，<strong>Rollout 阶段本质上就是超高并发、长轨迹、强状态沙箱驱动的 Agentic Inference</strong>，Sutradhara 有三处可直接落地或启发设计，同时也要清晰划定它的边界：</p>
+<ol>
+<li><strong>最直接可抄的模块 — 语义优先级 KV 淘汰（适配 GRPO / 多轮 Rollout）</strong>：</li>
+</ol>
+<ul>
+<li>在 <code>verl</code>/SkyRL 的 vLLM Rollout Worker 中，GRPO 同组（Group size <span class="math-inline">\(G=8\text{–}16\)</span>）共享同一个超长 <code>SYSTEM_PROMPT + REPO_CONTEXT</code>，且多轮工具调用期间每条 Trajectory 都会在 K8s 沙箱里等待数秒到数十秒。</li>
+<li>可以借鉴 <code>tag_kv_blocks()</code> + <code>set_reuse_priority()</code>，把 <strong>GRPO 共享初始 Prompt</strong> 与 <strong>在途活跃 Trajectory 的最新前缀</strong> 设为高保留级，把已结束轨迹（<code>DONE_TRAJECTORY</code>）或纯思考/终态输出设为最先淘汰级，防止长尾沙箱等待引发的 KV 级联重算。</li>
+</ul>
+<ol>
+<li><strong>按任务形态取舍 Streaming Dispatch 与 Prompt Splitting</strong>：</li>
+</ol>
+<ul>
+<li>如果你们的 RL 环境包含<strong>高扇出并行工具调用</strong>（如多文档检索、多文件并发读取/多测试并行跑），在 Rollout Orchestrator 与 vLLM 之间加上 token 级流式 JSON 解析派发（类似 <code>register_streaming_callback</code>）是投入产出比最高的改动（论文消融贡献最大，+8.3% FTR）。</li>
+<li>如果主要是 <strong>SWE-bench 类严格追加式、低扇出编码任务</strong>，Prompt Splitting 收益有限（§5.3 已证），不必强行侵入 vLLM 做 <code>submit_partial_prefill</code>/<code>extend_prefill</code>，免得背上 Appendix A.3 警告的 vLLM 升级耦合债。</li>
+</ul>
+<ol>
+<li><strong>划清研究与工程边界（给 Mentor 汇报的加分点）</strong>：</li>
+</ol>
+<ul>
+<li>Sutradhara 是<strong>纯单机/双卡在线 Serving 层微优化</strong>，完全没解决你们在 <strong>K8s + Ray</strong> 面临的三大核心痛点：① <strong>真实有状态容器/沙箱的生命周期与冷启动调度</strong>；② <strong>多机 Rollout 路由的 Prefix-Affinity（把同一 Trajectory 粘到同一 vLLM 实例）</strong>；③ <strong>RL 训练权重同步（Weight Sync）与 Rollout 尾延迟（Straggler）导致整批卡死的问题</strong>。因此 Sutradhara 应定位为“单节点 Rollout 引擎内功”，与 K8s+Ray 集群调度层正交互补。</li>
+</ul>
+<h3 id="sec-37-3-面试说法-3-5-句地道英文-含局限性" class="heading-l3">3. 面试说法（3–5 句地道英文，含局限性）</h3>
+<blockquote class="callout">
+<p>Sutradhara addresses a core bottleneck in production multi-turn tool-calling agents: orchestrators and LLM serving engines treat each other as opaque black boxes, forcing sequential execution of prefill, decode, and heavy-tailed tool calls while causing workload-agnostic LRU caches to thrash reusable KV prefixes. Through a thin five-API co-design layer atop vLLM (~3.5k LoC), it unlocks intra-request parallelism via tool-aware prompt splitting and token-level streaming tool dispatch, paired with a five-tier semantic KV eviction policy that sustains up to 77% higher load at the same median FTR and doubles global KV hit rate from 21.8% to 44.6%. That said, its gains narrow to 8%–13% on strictly append-only, low-fan-out coding benchmarks like SWE-Bench, and the evaluation relies on single/dual-GPU trace replay with HBM-only KV caching rather than real sandboxed containers—while the five-API contract also introduces tight version coupling between the orchestrator and engine.</p>
+</blockquote>
+<h3 id="sec-38-4-延伸阅读顺序-值得追的引用" class="heading-l3">4. 延伸阅读顺序 &amp; 值得追的引用</h3>
+<ul>
+<li><strong>推荐阅读顺序</strong>：</li>
+<li><strong>前置基础</strong>：<code>vLLM / PagedAttention (SOSP &#x27;23)</code>（理解 Block 级 KV 管理与 APC）→ <code>Sarathi-Serve (OSDI &#x27;24)</code>（理解 Chunked Prefill 如何消除 Stall）</li>
+<li><strong>本篇核心</strong>：<strong>Sutradhara (ASPLOS &#x27;27)</strong>（单机编排-引擎 5-API 语义协同）</li>
+<li><strong>后续延伸</strong>：<code>Continuum (arXiv:2511.02230)</code>（多轮 Agent KV TTL 调度）→ <code>LMCache / Mooncake (FAST &#x27;25)</code>（当 HBM 放不下时，把 Sutradhara 的语义优先级扩展到 CPU/SSD 分级卸载与预取）→ <code>Autellix (arXiv:2502.13965)</code>（跨请求级防饥饿 Agent 调度）</li>
+<li><strong>原文最值得追的 3 篇引用</strong>：</li>
+</ul>
+<ol>
+<li><strong>[11] Continuum (Li et al., 2025, arXiv:2511.02230)</strong>：本文 §6 正面对比的同期工作，聚焦多轮 Agent 的 KV Time-to-Live 保留策略，对照读能彻底吃透“时间预测型 Pinning vs. 语义优先级 Eviction”的优劣边界。</li>
+<li><strong>[16] Autellix (Luo et al., 2025, arXiv:2502.13965)</strong>：本文 §4.3 明确指出的正交调度方向，针对一般化 Agent 程序做非先知（non-clairvoyant）防饥饿调度，非常契合多轮 RL Rollout 的长短轨迹混排。</li>
+<li><strong>[24] Mooncake (Qin et al., FAST &#x27;25) / [5] LMCache (Cheng et al., 2025)</strong>：本文 §3.3 点出自身仅限 HBM 缓存，而生产级长上下文/多轮 Agent 必然走向 KVCache-centric 分级存储，把 Sutradhara 的语义标签接入分级预取是极具价值的进阶方向。</li>
+</ol>
+<h3 id="sec-39-5-总词汇表-14-个全文必掌握词-按重要性排序" class="heading-l3">5. 总词汇表（14 个全文必掌握词，按重要性排序）</h3>
+<div class="table-scroll"><table><thead><tr><th>序号</th><th>英文术语</th><th>中文释义</th><th>论文语境与 AI Infra 含义</th></tr></thead><tbody><tr><td>1</td><td><strong>First Token Rendered (FTR)</strong></td><td>最终回复首字渲染时间</td><td>多轮 Agent 替代 TTFT 的核心指标：从用户提交到最终回答第一个可见 token 输出的总耗时。</td></tr><tr><td>2</td><td><strong>Orchestrator–Engine Co-design</strong></td><td>编排器-引擎协同设计</td><td>打破 Agent 编排层与 vLLM 引擎的黑盒隔离，通过轻量 API 传递语义信息换取端到端收益。</td></tr><tr><td>3</td><td><strong>Prompt Splitting</strong></td><td>提示词拆分预填充</td><td>将下一轮 Prompt 拆成“工具无关前缀 + 工具相关后缀”，趁工具执行期抢跑前缀 Prefill。</td></tr><tr><td>4</td><td><strong>Streaming Tool Dispatch</strong></td><td>流式工具派发</td><td>解码期逐 token 解析 JSON，单个工具对象一闭合即刻异步发出，实现 Decode–Tool 重叠。</td></tr><tr><td>5</td><td><strong>KV Cache Thrashing</strong></td><td>KV 缓存抖动</td><td>并发多轮请求下，默认 LRU 盲目踢出正在等工具的上下文 KV，引发级联重算雪崩。</td></tr><tr><td>6</td><td><strong>Priority-Based Semantic Eviction</strong></td><td>语义优先级淘汰</td><td>按块语义（<code>RESPONSE → TOOL_OUTPUT → USER_QUERY → SYSTEM_PROMPT → PARTIAL_PREFILL</code>）逐级驱逐。</td></tr><tr><td>7</td><td><strong>Intra-Request Parallelism</strong></td><td>单请求内并行度</td><td>在同一个 Agent 请求内部让工具执行、Prefill 与 Decode 三阶段流水重叠，压缩关键路径。</td></tr><tr><td>8</td><td><strong>Tool Call Fan-Out</strong></td><td>工具调用扇出度</td><td>单次迭代内 LLM 并发生成的工具调用数（高扇出是 Streaming Dispatch 获益的关键前提）。</td></tr><tr><td>9</td><td><strong>Continuation Handle</strong></td><td>续写句柄</td><td><code>submit_partial_prefill()</code> 返回的上下文指针，用于 <code>extend_prefill()</code> 精准拼接工具输出后缀。</td></tr><tr><td>10</td><td><strong>Heavy-Tailed Latency</strong></td><td>重尾延迟</td><td>工具执行耗时在 P90/P99 出现数倍于中位数的极端长尾，使静态 TTL 预测失效。</td></tr><tr><td>11</td><td><strong>Strictly Append-Only Prompt</strong></td><td>严格追加式提示词</td><td>每轮只在上下文末尾追加而不改动前缀（如 SWE-Bench），削弱 Prompt Splitting 的增量收益。</td></tr><tr><td>12</td><td><strong>Serving Capacity Curve</strong></td><td>服务容量曲线</td><td>纵轴 QPS、横轴延迟的帕累托前沿图，用于同时衡量高吞吐与低延迟改进。</td></tr><tr><td>13</td><td><strong>PD Disaggregation</strong></td><td>预填充-解码分离</td><td>将 Prefill 与 Decode 拆至独立 GPU 节点执行；Sutradhara 证明其 5-API 可无修改迁移。</td></tr><tr><td>14</td><td><strong>Tight Versioning Dependency</strong></td><td>紧耦合版本依赖</td><td>Appendix A.3 坦承的代价：跨层协同 API 要求编排器与推理引擎同步发版，牺牲黑盒替换灵活性。</td></tr></tbody></table></div>
+  </main>
+
+  <button class="toc-fab" onclick="toggleToc(true)" aria-label="打开目录">☰ 目录</button>
+  <div class="toc-backdrop" id="toc-backdrop" onclick="toggleToc(false)"></div>
+  <aside class="toc-drawer" id="toc-drawer" aria-label="文章目录">
+    <div class="toc-header">
+      <span>📑 精读目录</span>
+      <button class="ctrl-btn" onclick="toggleToc(false)">关闭</button>
+    </div>
+    <div class="toc-list" id="toc-list">
+      <a class="toc-item l2" href="#step-0">第 0 步：粗读定位报告</a>
+<a class="toc-item l3" href="#sec-3-1-一句话说清">1. 一句话说清</a>
+<a class="toc-item l3" href="#sec-4-2-keshav-5-个-c-自检">2. Keshav 5 个 C 自检</a>
+<a class="toc-item l3" href="#sec-5-3-论证链图">3. 论证链图</a>
+<a class="toc-item l3" href="#sec-6-4-论文骨架-严格按原文目录">4. 论文骨架（严格按原文目录）</a>
+<a class="toc-item l3" href="#sec-7-5-关键图表-阅读顺序-先看-figure-1-6-table-1-fi">5. 关键图表（阅读顺序：先看 Figure 1 &amp; 6 → Table 1 → Figure 5 vs 7 → Table 2）</a>
+<a class="toc-item l3" href="#step-1">6. 重点建议（第 1 步怎么分配精力）</a>
+<a class="toc-item l3" href="#sec-9-7-先修知识">7. 先修知识</a>
+<a class="toc-item l3" href="#sec-10-8-值不值得读-ai-infra-k8s-ray-视角">8. 值不值得读（AI Infra / K8s + Ray 视角）</a>
+<a class="toc-item l2" href="#step-1">第 1 步：分节精读</a>
+<a class="toc-item l3" href="#sec-12-1-introduction-扫一下就够">§1 Introduction（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-13-2-background-扫一下就够">§2 Background（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-14-3-analysis-重点精读">§3 Analysis（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-19-4-sutradhara-design-and-implementati">§4 Sutradhara: Design and Implementation（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-25-5-evaluation-重点精读">§5 Evaluation（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-31-6-comparison-with-concurrent-works-扫">§6 Comparison with Concurrent Works（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-32-7-related-work-扫一下就够">§7 Related Work（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-33-8-conclusion-appendix-a-扫一下就够">§8 Conclusion &amp; Appendix A（扫一下就够）</a>
+<a class="toc-item l2" href="#step-2">第 2 步：输出与复盘</a>
+<a class="toc-item l3" href="#sec-35-1-takeaway-ai-infra-视角">1. Takeaway（AI Infra 视角）</a>
+<a class="toc-item l3" href="#sec-36-2-我能用上什么-针对当前-k8s-ray-verl-skyrl-age">2. 我能用上什么（针对当前 K8s + Ray + `verl`/SkyRL Agentic RL 项目）</a>
+<a class="toc-item l3" href="#sec-37-3-面试说法-3-5-句地道英文-含局限性">3. 面试说法（3–5 句地道英文，含局限性）</a>
+<a class="toc-item l3" href="#sec-38-4-延伸阅读顺序-值得追的引用">4. 延伸阅读顺序 &amp; 值得追的引用</a>
+<a class="toc-item l3" href="#sec-39-5-总词汇表-14-个全文必掌握词-按重要性排序">5. 总词汇表（14 个全文必掌握词，按重要性排序）</a>
+    </div>
+  </aside>
+
+  <div class="diagram-modal" id="diagram-modal" onclick="if(event.target===this) closeDiagramModal()">
+    <div class="diagram-modal-bar">
+      <span>🔍 图表全屏视图（支持双指缩放与拖动）</span>
+      <button class="ctrl-btn" onclick="closeDiagramModal()">关闭</button>
+    </div>
+    <div class="diagram-modal-body" id="diagram-modal-body"></div>
+  </div>
+
+  <script>
+    // 1. Theme & Font Size Persistence
+    const savedTheme = localStorage.getItem('paper_reader_theme') || 'paper';
+    const savedSize = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+
+    function applyFont(sz) {
+      const clamped = Math.max(14, Math.min(23, sz));
+      document.documentElement.style.setProperty('--body-size', clamped + 'px');
+      localStorage.setItem('paper_reader_font', clamped);
+    }
+    function adjustFont(delta) {
+      const cur = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+      applyFont(cur + delta);
+    }
+
+    // Store raw mermaid sources for clean theme re-rendering
+    const mermaidSources = [];
+    document.querySelectorAll('pre.mermaid').forEach((el, idx) => {
+      mermaidSources.push(el.textContent);
+      el.dataset.mIdx = idx;
+    });
+
+    function renderMermaidForTheme(theme) {
+      if (typeof mermaid === 'undefined') return;
+      const mTheme = theme === 'dark' ? 'dark' : (theme === 'paper' ? 'base' : 'default');
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: mTheme,
+        securityLevel: 'loose',
+        flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 36, rankSpacing: 44, padding: 14, wrappingWidth: 280 },
+        themeVariables: theme === 'paper' ? {
+          fontSize: '15px',
+          primaryColor: '#F4EFE4',
+          primaryTextColor: '#23201B',
+          primaryBorderColor: '#B45309',
+          lineColor: '#78716C',
+          secondaryColor: '#EFE9DC',
+          tertiaryColor: '#FBF8F1'
+        } : { fontSize: '15px' }
+      });
+      document.querySelectorAll('pre.mermaid').forEach((el) => {
+        const idx = parseInt(el.dataset.mIdx, 10);
+        el.removeAttribute('data-processed');
+        el.textContent = mermaidSources[idx];
+      });
+      mermaid.run({ querySelector: 'pre.mermaid' }).catch(() => {});
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('paper_reader_theme', theme);
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-btn') === theme);
+      });
+      renderMermaidForTheme(theme);
+    }
+
+    applyFont(savedSize);
+
+    // 2. TOC Drawer & Diagram Modal
+    function openDiagramModal(btn) {
+      const card = btn.closest('.mermaid-card');
+      const svg = card ? card.querySelector('svg') : null;
+      if (!svg) return;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = '';
+      body.appendChild(svg.cloneNode(true));
+      document.getElementById('diagram-modal').classList.add('open');
+    }
+    function closeDiagramModal() {
+      document.getElementById('diagram-modal').classList.remove('open');
+    }
+    function toggleToc(open) {
+      document.getElementById('toc-drawer').classList.toggle('open', open);
+      document.getElementById('toc-backdrop').classList.toggle('open', open);
+    }
+    document.querySelectorAll('.toc-item').forEach((a) => {
+      a.addEventListener('click', () => toggleToc(false));
+    });
+
+    // 3. Reading Progress Bar
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      const pct = max > 0 ? (h.scrollTop / max) * 100 : 0;
+      document.getElementById('progress-bar').style.width = pct.toFixed(1) + '%';
+    }, { passive: true });
+
+    // 4. Init KaTeX & Mermaid after scripts load
+    window.addEventListener('load', () => {
+      if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+      setTheme(savedTheme);
+    });
+  </script>
+</body>
+</html>

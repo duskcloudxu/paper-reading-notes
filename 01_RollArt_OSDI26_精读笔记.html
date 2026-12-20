@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>ROLLART (OSDI &#x27;26)</title>
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Mermaid for architecture & result diagrams -->
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-serif: "New York", "Songti SC", Georgia, "Noto Serif SC", serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --body-size: 17px;
+      --line-height: 1.8;
+      --max-width: 760px;
+      --radius: 14px;
+    }
+
+    /* Theme 1: Warm Paper (Default for iPad/Phone long reading) */
+    html[data-theme="paper"] {
+      --bg: #FBF8F1;
+      --surface: #F4EFE4;
+      --surface-elev: #FFFFFF;
+      --text: #23201B;
+      --text-muted: #665E52;
+      --border: #E6DEC8;
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.11);
+      --code-bg: #EFE9DC;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(45, 35, 20, 0.08);
+    }
+
+    /* Theme 2: Crisp Light */
+    html[data-theme="light"] {
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --surface-elev: #FFFFFF;
+      --text: #111827;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --code-bg: #F1F5F9;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    /* Theme 3: OLED Night */
+    html[data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-elev: #1C232D;
+      --text: #E6EDF3;
+      --text-muted: #8B949E;
+      --border: #30363D;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --code-bg: #21262D;
+      --claim-bg: rgba(59, 130, 246, 0.18); --claim-fg: #93C5FD;
+      --proven-bg: rgba(16, 185, 129, 0.18); --proven-fg: #6EE7B7;
+      --infer-bg: rgba(239, 68, 68, 0.18); --infer-fg: #FCA5A5;
+      --link-bg: rgba(139, 92, 246, 0.18); --link-fg: #C4B5FD;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--body-size);
+      line-height: var(--line-height);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Glass Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    }
+    .top-bar-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #FFF;
+      border-color: var(--accent);
+    }
+
+    /* Quick Step Pills */
+    .step-nav {
+      max-width: var(--max-width);
+      margin: 14px auto 0;
+      padding: 0 18px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .step-nav::-webkit-scrollbar { display: none; }
+    .step-pill {
+      flex: 0 0 auto;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .step-pill:hover, .step-pill:active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main Reading Container */
+    .article {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+    @media (min-width: 768px) {
+      .article { padding: 28px 36px 60px; }
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+    .venue-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 18px 0 24px;
+      font-size: 14.5px;
+    }
+    .meta-card ul { margin: 0; padding-left: 18px; }
+    .meta-card li { margin: 5px 0; }
+
+    /* Headings */
+    .heading-l2 {
+      margin: 40px 0 16px;
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      font-size: 1.32em;
+      line-height: 1.35;
+      scroll-margin-top: 72px;
+    }
+    .heading-l3 {
+      margin: 30px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.16em;
+      line-height: 1.4;
+      scroll-margin-top: 72px;
+    }
+    .heading-l4 {
+      margin: 20px 0 8px;
+      font-size: 0.98em;
+      font-weight: 700;
+      color: var(--accent);
+      scroll-margin-top: 72px;
+    }
+    .heading-l4.sub-en { color: #2563EB; }
+    .heading-l4.sub-zh { color: var(--accent); }
+    .heading-l4.sub-math { color: #059669; }
+    .heading-l4.sub-vocab { color: #7C3AED; }
+    html[data-theme="dark"] .heading-l4.sub-en { color: #93C5FD; }
+    html[data-theme="dark"] .heading-l4.sub-math { color: #6EE7B7; }
+    html[data-theme="dark"] .heading-l4.sub-vocab { color: #C4B5FD; }
+
+    p { margin: 0 0 14px; text-align: left; word-break: break-word; }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin: 6px 0; }
+    strong { font-weight: 700; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-word;
+    }
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 16px 0;
+    }
+    .code-block code { background: none; padding: 0; }
+
+    .section-divider {
+      border: none;
+      border-top: 1px dashed var(--border);
+      margin: 30px 0;
+    }
+
+    /* Callouts & Critical Reading Tags */
+    .callout {
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      color: var(--text-muted);
+      font-size: 0.95em;
+    }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+      vertical-align: baseline;
+    }
+    .tag-claim { background: var(--claim-bg); color: var(--claim-fg); }
+    .tag-proven { background: var(--proven-bg); color: var(--proven-fg); }
+    .tag-infer { background: var(--infer-bg); color: var(--infer-fg); }
+    .tag-link { background: var(--link-bg); color: var(--link-fg); }
+
+    .local-file-pill {
+      display: inline-block;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+
+    /* Tables (Horizontal scroll on mobile) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88em;
+      min-width: 520px;
+    }
+    th, td {
+      padding: 10px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    th {
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Math blocks */
+    .math-block {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .katex-display { margin: 0 !important; }
+
+    /* Mermaid Diagrams */
+    .mermaid-card {
+      margin: 20px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .mermaid-toolbar {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zoom-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mermaid-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .mermaid {
+      display: inline-block;
+      min-width: 100%;
+      margin: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+    }
+    .mermaid svg {
+      max-width: 100% !important;
+      height: auto !important;
+      font-size: 15px !important;
+    }
+
+    /* Fullscreen Diagram Lightbox */
+    .diagram-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      flex-direction: column;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    }
+    .diagram-modal.open { display: flex; }
+    .diagram-modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #FFF;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .diagram-modal-body {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface-elev);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .diagram-modal-body svg {
+      min-width: 680px;
+      max-width: none !important;
+      height: auto !important;
+    }
+
+    /* Floating TOC Button & Drawer (One-thumb friendly) */
+    .toc-fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 950;
+      background: var(--accent);
+      color: #FFF;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 980;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toc-backdrop.open { opacity: 1; pointer-events: auto; }
+    .toc-drawer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      top: 0;
+      width: min(84vw, 360px);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 990;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .toc-drawer.open { transform: translateX(0); }
+    .toc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .toc-list {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 12px 24px;
+      flex: 1;
+    }
+    .toc-item {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 2px;
+    }
+    .toc-item.l2 { font-weight: 700; color: var(--accent); margin-top: 8px; }
+    .toc-item.l3 { padding-left: 22px; color: var(--text-muted); }
+    .toc-item:hover, .toc-item.active { background: var(--accent-soft); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="back-link" href="index.html">← 精读书架</a>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="adjustFont(-1)" aria-label="缩小字体">A-</button>
+        <button class="ctrl-btn" onclick="adjustFont(1)" aria-label="放大字体">A+</button>
+        <button class="ctrl-btn" data-theme-btn="paper" onclick="setTheme('paper')">护眼</button>
+        <button class="ctrl-btn" data-theme-btn="light" onclick="setTheme('light')">浅色</button>
+        <button class="ctrl-btn" data-theme-btn="dark" onclick="setTheme('dark')">夜间</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="step-nav" aria-label="快速跳转">
+    <a class="step-pill" href="#step-0">🎯 第 0 步 · 粗读定位</a>
+    <a class="step-pill" href="#step-1">🔬 第 1 步 · 分节精读</a>
+    <a class="step-pill" href="#step-2">💡 第 2 步 · 输出复盘</a>
+  </nav>
+
+  <main class="article">
+    <div class="hero">
+      <span class="venue-badge">USENIX OSDI &#x27;26</span>
+      <h1>ROLLART (OSDI &#x27;26)</h1>
+      <p class="hero-sub">ROLLART: Disaggregated Multi-Task Agentic RL Training at Scale</p>
+    </div>
+
+    <div class="meta-card"><ul><li><strong>论文全称</strong>：<em>ROLLART: Disaggregated Multi-Task Agentic RL Training at Scale</em></li><li><strong>作者与机构</strong>：Wei Gao, Yuheng Zhao, Tianyuan Wu, Shaopan Xiong, Weixun Wang, ..., Wei Wang（HKUST &amp; Alibaba Group / Tongyi Lab）</li><li><strong>会议 / 年份</strong>：USENIX OSDI &#x27;26</li><li><strong>本地原文</strong>：<span class="local-file-pill" title="file:///c:/Users/taoxu/OneDrive/Documents/projects-win/Paper%20Playground/papers_pdf/01_L3_Stateful_Container_Sandbox/01_RollArt_OSDI26.pdf">📄 01_RollArt_OSDI26.pdf</span></li><li><strong>当前阶段</strong>：✅ 第 0 步：粗读定位已完成 ｜ ✅ 第 1 步：分节精读已完成 ｜ ✅ 第 2 步：输出与复盘已完成</li></ul></div>
+<hr class="section-divider">
+<h2 id="step-0" class="heading-l2" data-step="0">第 0 步：粗读定位报告</h2>
+<h3 id="sec-3-1-一句话说清" class="heading-l3">1. 一句话说清</h3>
+<p>ROLLART 针对多任务、长尾多轮 Agentic RL 训练中的硬件错配与同步气泡问题，提出了一套<strong>面向异构分离集群（Compute GPU / Bandwidth GPU / CPU Docker / Serverless）的细粒度异步 RL 训练系统</strong>，在 96×H800 + 32×H20 评测中将单步训练时间比 Sync+ / One-off / AReaL 分别缩短 2.05× / 1.35× / 1.31×，并在阿里通义 <strong>3,000+ GPU 生产集群</strong>上连续跑通 1 周的 Qoder MoE（1–48 轮交互）训练，可信度极高。</p>
+<h3 id="sec-4-2-keshav-5-个-c-自检" class="heading-l3">2. Keshav 5 个 C 自检</h3>
+<div class="table-scroll"><table><thead><tr><th>维度</th><th>评估</th></tr></thead><tbody><tr><td><strong>Category（论文类型）</strong></td><td>分布式 AI 系统设计 + 大规模生产部署实证论文（基于 Ray + vLLM + Megatron + Mooncake，约 60k LoC Python）。</td></tr><tr><td><strong>Context（研究背景）</strong></td><td>现有 RL 框架（<code>verl</code>、OpenRLHF、AReaL 等）主要面向同构集群与单轮/短程数学推理；一旦进入多任务、多轮容器交互（如 SWE-bench 30–50 轮），传统统一映射与批次级环境同步会产生严重算力浪费与长尾停顿。</td></tr><tr><td><strong>Correctness（假设是否成立与潜在盲区）</strong></td><td><strong>成立的部分</strong>：异构硬件亲和性（Prefill 密集选 H800、Decode 密集选 H20）、轨迹级异步解耦、Serverless 卸载低利用率 Reward（7.4% → 88%）均由详尽的 profiling 支撑。<br><span class="tag tag-infer">隐藏假设与局限</span>：① 强依赖异构云资源池（H800 + H20 + Serverless FC），论文 §9 坦承在<strong>纯同构集群</strong>上收益显著收窄；② <code>@rdist.hw_mapping</code> 是<strong>静态手动声明</strong>的任务级亲和，无法在多轮轨迹内部动态切换阶段；③ 对 K8s CPU 容器集群仅在 §8 做了多级镜像缓存（提升 <code>env.reset</code> 成功率至 &gt;99.99%），<strong>未触及容器级 OverlayFS 共享或 Cgroup 调度优化</strong>；④ 即便在 §8 的 3,000 GPU 生产实践中，<code>get_batch</code> 依然导致训练侧最高 62% 的 GPU 空闲。</td></tr><tr><td><strong>Contributions（核心贡献）</strong></td><td>① 系统刻画多任务 Agentic RL 的 4 类系统需求（R1–R4）；② 提出“资源面 / 数据面 / 控制面”三平面分离架构与声明式绑定装饰器；③ 实现轨迹级异步 Rollout + 冗余环境回滚（1.62× 加速）+ Mooncake 跨集群异步权重同步（掩盖 67–78% 拉取延迟）；④ 给出 3,000+ GPU 真实生产轨迹与踩坑复盘。</td></tr><tr><td><strong>Clarity（写得清不清楚）</strong></td><td>结构非常标准（OSDI 教科书式写法），动机数据扎实，但 §5 的声明式 API 与 §6 的 6 步有界陈旧协议细节较密，建议配合 Figure 7 和 Figure 9 对照阅读。</td></tr></tbody></table></div>
+<h3 id="sec-5-3-论证链图" class="heading-l3">3. 论证链图</h3>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    P[&quot;问题：多任务多轮 Agentic RL 存在 4 大瓶颈 (硬件错配 / 批量环境长尾 / Reward GPU 仅 7.4% 利用率 / 跨集群权重同步阻塞)&quot;]
+    I[&quot;核心想法：打破同构与批次同步，构建三平面分离架构 (资源面 + 数据面 + 控制面)&quot;]
+    M[&quot;关键机制：R1 hw_mapping 异构映射 + R2 EnvManager 轨迹级异步与冗余回滚 + R3 Serverless Reward 卸载 + R4 α=1 有界陈旧协议与 Mooncake 权重流&quot;]
+    E[&quot;实验证据：96 H800 + 32 H20 吞吐提升 2.65-4.58x (相对 Sync)，单步快于 AReaL 1.31x；3000+ GPU 生产跑通 1 周&quot;]
+    C[&quot;结论：异构解耦 + 轨迹级异步是大规模 Agentic RL 的必由之路，但容器层调度与训练侧 get_batch 空转仍待突破&quot;]
+
+    P --&gt; I --&gt; M --&gt; E --&gt; C</pre></div></div>
+<h3 id="sec-6-4-论文骨架-严格按原文目录" class="heading-l3">4. 论文骨架（严格按原文目录）</h3>
+<ul>
+<li><strong>§1 Introduction</strong>：点出多任务多轮 Agentic RL 与传统单轮推理 RL 的本质差异，引出 ROLLART 的四项核心设计目标（R1–R4）。</li>
+<li><strong>§2 Background</strong>：介绍 Agentic RL 训练闭环（§2.1）以及现代异构分离集群基础设施（§2.2）。</li>
+<li><strong>§3 Characterization and Requirements</strong>：通过 SWE-bench、FrozenLake、GEM-Math 等实测数据，分别从阶段计算特性（§3.1，推导出 R1–R3）和阶段间通信（§3.2，推导出 R4）立住设计动机。</li>
+<li><strong>§4 System Overview</strong>：展示三平面（Resource / Data / Control Plane）总体架构（§4.1）与端到端执行流（§4.2）。</li>
+<li><strong>§5 Programmable Resource and Data Planes</strong>：讲解 Worker/Cluster 抽象（§5.1）、<code>@rdist.hw_mapping</code> / <code>@rdist.register_serverless</code> 装饰器绑定（§5.2）以及集群级落地实现（§5.3）。</li>
+<li><strong>§6 System-Managed Control Plane</strong>：核心算法与协议节——轨迹级 Rollout 与 Reward 调度（§6.1）、6 步有界陈旧异步训练编排（§6.2），以及 Mooncake 权重同步、冗余环境 Rollout、PD 分离三项跨层优化（§6.3）。</li>
+<li><strong>§7 Evaluation</strong>：在 Qwen3 8B–32B、GRPO（bs=512, G=8）上完成端到端对比（§7.2）、R1–R4 消融（§7.3）、跨层优化验证（§7.4）和分离架构额外开销评估（§7.5）。</li>
+<li><strong>§8 ROLLART in Production</strong>：3,000+ GPU 训练 Qoder MoE 一周的真实生产分析，重点暴露 K8s 容器冷启动/镜像拉取失败与训练侧 <code>get_batch</code> 空转问题。</li>
+<li><strong>§9 Discussion and Related Work</strong>：诚实讨论静态映射与同构集群局限，并对比现有 RL / Serving 系统。</li>
+<li><strong>§10 Conclusion</strong>：总结全文。</li>
+</ul>
+<h3 id="sec-7-5-关键图表-阅读顺序-先看-figure-3-figure-7-fig" class="heading-l3">5. 关键图表（阅读顺序：先看 Figure 3 → Figure 7 → Figure 10 → Figure 15）</h3>
+<ol>
+<li><strong>先看 Figure 3（SWE-bench 单步耗时拆解）</strong>：直接击穿“为什么 Search-R1 看不到系统瓶颈”——正常步 365.7s，一旦发生环境异常飙升至 513.3s，其中 <strong><code>env.reset</code> 独占 78.2%</strong>。</li>
+<li><strong>再看 Figure 7（三平面系统架构图）</strong>：一图看懂 Ray 控制面如何把异构 GPU 池、K8s Docker CPU 集群和 Serverless Reward 串成异步流水线。</li>
+<li><strong>再看 Figure 10（主结果：收敛曲线 + 吞吐对比 + 扩展性）</strong>：证明在保持相同收敛精度的前提下，相对 Sync+ / One-off / AReaL 分别取得 2.05× / 1.35× / 1.31× 的步时缩减。</li>
+<li><strong>必看 Figure 15（§8 3,000-GPU 生产 Trace）</strong>：工业界极少公开的大规模 Agentic RL 真实画像，能直接看到 <code>get_batch</code> 导致 62% GPU 空转的未解痛点。</li>
+</ol>
+<h3 id="step-1" class="heading-l3" data-step="1">6. 重点建议（第 1 步怎么分配精力）</h3>
+<ul>
+<li><strong>🔥 强烈建议精读</strong>：<strong>§3</strong>（动机与 Profiling，最适合拿来给 mentor 讲故事）、<strong>§4</strong>（总体架构）、<strong>§6</strong>（控制面协议、冗余 Rollout、Mooncake 权重同步）、<strong>§8</strong>（3,000 GPU 生产踩坑，直接对应你们 K8s+Ray 的真实问题）。</li>
+<li><strong>👀 扫一下就够</strong>：<strong>§2</strong>（基础背景）、<strong>§5</strong>（Python 装饰器封装细节，看懂概念即可）、<strong>§7.5 &amp; §9</strong>（消融细枝末节与常规相关工作）。</li>
+</ul>
+<h3 id="sec-9-7-先修知识" class="heading-l3">7. 先修知识</h3>
+<ol>
+<li><strong>GRPO（Group Relative Policy Optimization）</strong>：同一 Prompt 采样 <span class="math-inline">\(G\)</span> 条轨迹计算组内相对优势（如 <code>G=8</code>），决定了“一组轨迹里最慢的那条拖垮整组”的长尾结构。</li>
+<li><strong>Prefill vs. Decode 硬件瓶颈差异</strong>：Prefill 是算力受限（Compute-bound，适合高算力 H800），Decode 是显存带宽受限（Memory-bandwidth-bound，性价比上 H20 更优，成本比 H20:H800 = 1:2.85）。</li>
+<li><strong>AReaL / <code>verl</code> 与 Mooncake</strong>：理解上一代异步 RL 框架（AReaL 的 partial rollout + staleness bound）以及 KVCache/权重共享存储层 Mooncake 的基本定位。</li>
+</ol>
+<h3 id="sec-10-8-值不值得读-ai-infra-k8s-ray-视角" class="heading-l3">8. 值不值得读（AI Infra / K8s + Ray 视角）</h3>
+<p><strong>必读（P0 首选）</strong>。它是目前顶会里唯一把 <strong>Ray + K8s Docker 容器池 + 真实 SWE-bench 级长程 Agentic RL</strong> 放到几千卡规模讲透的论文。对你们课题最大的价值有两点：</p>
+<ol>
+<li><strong>帮你立住选题动机</strong>：§3 和 §8 的实测数据直接证明了容器 <code>env.reset</code> 故障、环境长尾、以及 K8s 侧调度缺失是真正的大头，远不是 Search-R1 那种轻量工具调用能测出来的。</li>
+<li><strong>直接给你留出研究空白（Gap）</strong>：ROLLART 把 K8s CPU 容器池基本当成“配好镜像缓存就能用的黑盒”，<strong>没有做面向 GRPO 同组容器的底层 OS/K8s 优化（如 OverlayFS 共享、CPU 突发抢占、Rollout-容器协同放置）</strong>——而这恰恰是你们结合 K8s + Ray 可以深挖的差异化突破口。</li>
+</ol>
+<hr class="section-divider">
+<h2 id="step-1" class="heading-l2" data-step="1">第 1 步：分节精读</h2>
+<blockquote class="callout">
+<p><strong>阅读策略说明</strong>：严格按原文 §1–§10 顺序展开。其中 <strong>§1、§2、§5、§9、§10</strong> 属于“扫一下就够”的节，给出精炼总结与衔接；<strong>§3、§4、§6、§7、§8</strong> 为核心重点节，完整展开英文要点、中文讲解（显式拆分为<strong>作者声称的 / 实验证明的 / 批判性推断与未交代细节</strong>）、关键数字/公式、专业词汇，并在 §4 与 §7 嵌入架构图与主结果图。</p>
+</blockquote>
+<hr class="section-divider">
+<h3 id="sec-12-1-introduction-扫一下就够" class="heading-l3">§1 Introduction（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：Agentic RL（智能体强化学习）通过多轮工具调用、代码执行与环境交互训练长程决策模型，在 Rollout、Reward、Training 三个阶段内部和之间引入了极端的资源异构性（Prefill 算力密集 vs. Decode 带宽密集、CPU 容器长尾、无状态 Reward 低利用率）。现有框架（<code>verl</code>、slime、AReaL、Laminar 等）要么将所有阶段共置在同构 GPU 集群上，要么只在粗粒度上解耦训练与推理，无法同时化解这四重瓶颈。因此作者提出 ROLLART，基于四项实证需求（<strong>R1</strong> 硬件亲和映射、<strong>R2</strong> 轨迹级异步 Rollout、<strong>R3</strong> Serverless Reward 卸载、<strong>R4</strong> 有界陈旧异步训练）构建异构分离集群上的多任务 Agentic RL 训练系统，在 96×H800 + 32×H20 上取得 1.31–2.05× 步时缩减，并在 3,000+ GPU 生产集群稳定运行一周。</li>
+<li><span class="tag tag-link">衔接下一节</span>：引出核心动机与四项需求后，§2 正式铺垫 Agentic RL 的三阶段训练闭环以及异构分离集群的基础设施背景。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-13-2-background-扫一下就够" class="heading-l3">§2 Background（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：§2.1 介绍 Agentic RL 的三阶段循环（Rollout 收集多轮有状态轨迹 → Reward 通过规则脚本或 LLM-as-a-Judge 打分 → Training 用 PPO/GRPO 更新权重），并指出不同环境（Table 1：SWE-bench 30–50 轮、FrozenLake 20–100 轮 vs. GEM-Math &lt;5 轮）天然导致 Prefill-heavy 与 Decode-heavy 的剧烈分化。§2.2 阐述为什么必须从单体集群转向分离式异构集群（Figure 1：H800 训练、H20 推理、K8s CPU 容器池、FaaS Serverless Reward），并对比同步训练的“依赖气泡（dependency bubbles）”与异步训练（如 One-off RL）以可控策略陈旧换取高利用率的权衡（Figure 2）。</li>
+<li><span class="tag tag-link">衔接下一节</span>：建立背景共识后，§3 用真实集群 Profiling 数据把上述直觉量化，逐条推导出 ROLLART 的四项硬性系统需求（R1–R4）。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-14-3-characterization-and-requirements-" class="heading-l3">§3 Characterization and Requirements（🔥 重点精读）</h3>
+<h4 id="sec-15-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>End-to-end latency is no longer purely generation-dominated</strong>: Profiling Qwen3-8B/32K on SWE-bench shows that even on failure-free steps (365.7 s avg), LLM generation accounts for only 53.8% of iteration time while environment initialization (<code>env.reset</code>) takes 14.6% and training takes 23.1%; when environment timeouts occur (roughly once every 10 iterations), average step time surges to 513.3 s with <code>env.reset</code> alone consuming 78.2% of rollout time (Figure 3).</li>
+<li><strong>Generation exhibits divergent, bimodal hardware affinities (R1)</strong>: Multi-turn tasks (&gt;10 turns, e.g., FrozenLake) are compute-bound (prefill-heavy), whereas few-turn, long-CoT tasks (&lt;5 turns, e.g., GEM-Math) are memory-bandwidth-bound (decode-heavy). On cost-equivalent clusters (2×H800 vs. 6×H20), H800 cuts FrozenLake rollout time down to 0.53× of H20, while H20 cuts GEM-Math rollout time to 0.49×–0.79× of H800 (Figure 4).</li>
+<li><strong>Heavy-tailed containerized environment execution penalizes batching (R2)</strong>: Running hundreds to thousands of isolated Docker containers on Kubernetes introduces severe long-tail delays in both <code>env.reset</code> (network saturation from concurrent image pulls plus host CPU/disk contention) and <code>env.step</code> (turn variance), inflating batched rollout latency by up to 21.3% (Figure 5).</li>
+<li><strong>Stateless reward LLMs suffer extreme underutilization on dedicated GPUs (R3)</strong>: Reserving 4 dedicated H800 GPUs for a 7B reward LLM alongside 28 rollout GPUs yields only 7.4% average utilization due to bursty arrival patterns, while colocating reward with rollout contends for KV-cache and GPU memory (Figure 6).</li>
+<li><strong>Inter-stage communication splits into latency-sensitive small trajectories and bandwidth-bound weight sync (R4)</strong>: Agent-environment exchanges are KB–MB scale but occur hundreds to thousands of times per trajectory (prioritizing network stability over peak bandwidth), whereas multi-GB model weight sync (up to 61.02 GB for Qwen3-32B, taking 29.65 s over 200 Gbps TCP vs. 9.44 s over 400 Gbps RDMA in Table 3) requires bounded-staleness asynchronous overlap to hide cross-cluster latency.</li>
+</ol>
+<h4 id="sec-16-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>从 AI Infra / K8s + Ray 的视角看，§3 是整篇论文最值钱的“立项依据”——它彻底打破了传统单轮 RLHF（如数学题 Search-R1）“优化 vLLM Decode 就完事了”的刻板印象。一旦把 K8s Docker 沙箱和多任务混合训练搬上台面，整个系统立刻裂变成四种性格截然相反的负载：高算力 GPU（H800）、高带宽性价比 GPU（H20）、极度不稳定的 K8s CPU 容器池、以及潮汐式的无状态打分服务。就像在 K8s 里不能把 Spark 重计算、MySQL 事务库和无状态微服务塞进同一个 NodePool 一样，硬塞同构池必然导致木桶效应。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：多任务 Agentic RL 不能再把 Rollout 当作单一的“带宽受限”阶段，必须同时满足四项需求：按任务域做 GPU 亲和映射（R1）、轨迹级解耦环境交互（R2）、将无状态 Reward 卸载到 Serverless 平台（R3）、以及带陈旧度上界的异步训练/权重同步（R4）。</li>
+<li><span class="tag tag-proven">实验证明的</span>：</li>
+<li>SWE-bench 正常步 365.7 s 中生成仅占 53.8%，异常步 513.3 s 中 <code>env.reset</code> 独占 78.2%（Figure 3）。</li>
+<li>等成本（归一化价格 H20:H800 = 1.00:2.85，Table 2）对比下，2×H800 跑 FrozenLake 最快缩至 6×H20 的 0.53×，6×H20 跑 GEM-Math 缩至 2×H800 的 0.49×–0.79×（Figure 4）。</li>
+<li>批次级环境同步让 Rollout 时间最多增加 21.3%（Figure 5）；独占 4 张 H800 跑 7B Reward LLM 平均利用率仅 7.4%（Figure 6）；Qwen3-32B 权重跨集群 TCP 同步高达 29.649 s（Table 3）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>等成本对比的前提较脆</strong>：Figure 4 的 6×H20 vs. 2×H800 依赖特定云厂商的归一化报价（1:2.85），且未说明开启 Prefix Caching 后不同 Batch Size 下 H800（80 GB HBM）与 H20（96 GB HBM）的 KV-Cache 驱逐率差异。</li>
+<li><strong>容器层剖析停留在现象级</strong>：作者将 <code>env.reset</code> 的数百秒长尾归因于并发拉镜像导致的网络拥塞与宿主机 CPU/磁盘 I/O 争抢，但没有进一步拆解镜像解压、OverlayFS 挂载、K8s kubelet Pod 调度延迟各占多少比例。</li>
+<li><strong>小包轨迹通信假设网络稳定</strong>：作者强调环境交互“稳定性优先于带宽”，但在跨 AZ 或公有云弹性 CPU 池场景下，未量化 TCP 抖动/断连重传对多轮长轨迹尾延迟的实际影响。</li>
+<li><span class="tag tag-link">衔接下一节</span>：基于这四条由实测数据钉死的系统需求（R1–R4），§4 给出了 ROLLART 的三平面总体架构与端到端执行流。</li>
+</ul>
+<h4 id="sec-17-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>GPU 规格与归一化成本（Table 2）</strong>：</li>
+<li>H20：148 TFLOPS，96 GB HBM，4 TB/s HBM 带宽，900 GB/s NVLink，归一化成本 <code>1.00</code>。</li>
+<li>H800：989.5 TFLOPS，80 GB HBM，3.35 TB/s HBM 带宽，400 GB/s NVLink，归一化成本 <code>2.85</code>。</li>
+<li><strong>SWE-bench 单步耗时拆解（Figure 3，Qwen3-8B/32K，32×H800，bs=128）</strong>：</li>
+<li>正常步均耗 <code>365.7 s</code>：LLM Gen <code>53.8%</code>、Training <code>23.1%</code>、Env.Reset <code>14.6%</code>、其余（Env.Step + Reward）<code>8.5%</code>。</li>
+<li>环境故障步均耗 <code>513.3 s</code>：Env.Reset 独占 <code>78.2%</code>，且生产中约每 10 个迭代出现 1 次。</li>
+<li><strong>跨集群权重同步耗时（Table 3，Mooncake，200 Gbps TCP vs. 400 Gbps RDMA）</strong>：</li>
+<li>Qwen3-8B（15.26 GB）：<code>6.911 s</code> vs. <code>5.466 s</code>（1.264×）。</li>
+<li>Qwen3-14B（27.51 GB）：<code>14.437 s</code> vs. <code>5.817 s</code>（2.482×）。</li>
+<li>Qwen3-32B（61.02 GB）：<code>29.649 s</code> vs. <code>9.442 s</code>（3.140×）。</li>
+</ul>
+<h4 id="sec-18-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>compute-bound / memory-bandwidth-bound</strong>（算力受限 / 显存带宽受限）：分别对应 LLM 的 Prefill 阶段（大矩阵乘，吃 TFLOPS）与 Decode 阶段（逐 Token 读权重，吃 HBM 带宽）。</li>
+<li><strong>bimodal distribution</strong>（双峰分布）：文中指生产环境中 Agentic RL 任务的交互轮数呈现两极分化（要么 <code>&lt;5</code> 轮，要么 <code>&gt;10</code> 轮）。</li>
+<li><strong>heavy-tailed / straggler</strong>（重尾 / 慢节点拖尾）：少数极慢的容器初始化或长轮次轨迹拉长整个同步批次的完成时间。</li>
+<li><strong>colocation / disaggregation</strong>（共置 / 分离解耦）：将不同阶段部署在同一批 GPU 上（容易争抢显存与 KV-Cache）vs. 拆到各自最匹配的异构资源池。</li>
+<li><strong>prefix caching</strong>（前缀缓存）：vLLM/SGLang 中复用多轮对话历史共享 Prompt 的 KV-Cache 机制，减少重复 Prefill 计算。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-19-4-system-overview-重点精读" class="heading-l3">§4 System Overview（🔥 重点精读）</h3>
+<h4 id="sec-20-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Three-plane layered architecture</strong>: Implemented in ~60k lines of Python, ROLLART separates placement (<strong>Resource Plane</strong>), distributed execution (<strong>Data Plane</strong>), and asynchronous coordination (<strong>Control Plane</strong>) to cleanly isolate user algorithm logic from heterogeneous infrastructure management (Figure 7).</li>
+<li><strong>Resource Plane (<code>Resource Manager</code>)</strong>: Continuously tracks disaggregated hardware pools (compute GPUs, bandwidth GPUs, CPU clusters, serverless endpoints) and binds role-specific <code>Worker</code>s to compatible resource classes according to declarative hardware-affinity annotations (satisfying <strong>R1</strong>).</li>
+<li><strong>Data Plane (<code>Pipeline Runner</code>, <code>Cluster</code>, and <code>Worker</code>)</strong>: Instantiates four role-specific <code>Cluster</code>s (<code>ActorTrain</code>, <code>ActorGen</code>, <code>Reward</code>, <code>Environment</code>) over concrete execution backends (Megatron, vLLM/SGLang, Function Compute, Docker/K8s) and offloads stateless reward execution to serverless platforms (<strong>R3</strong>).</li>
+<li><strong>Control Plane (<code>Rollout Scheduler</code>, <code>LLMProxy</code>, and <code>SampleBuffer</code>)</strong>: Decouples trajectory-level generation, environment stepping, reward scoring, and model updates so all stages run concurrently under a bounded-staleness protocol (<strong>R2 &amp; R4</strong>).</li>
+</ol>
+<h4 id="sec-21-架构图-对应原文-figure-7" class="heading-l4">架构图（对应原文 Figure 7）</h4>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    UC[&quot;User Config &amp; Python Decorators (@hw_mapping / @register_serverless)&quot;] --&gt; RM[&quot;Resource Plane: Resource Manager (Tracks H800 / H20 / CPU / FaaS)&quot;]
+    UC --&gt; PR[&quot;Data Plane: Pipeline Runner&quot;]
+
+    subgraph CP[&quot;Control Plane (System-Managed)&quot;]
+        RS[&quot;Rollout Scheduler&quot;]
+        LP[&quot;LLMProxy (Trajectory-Level Gateway)&quot;]
+        SB[&quot;SampleBuffer (Bounded-Staleness Queue)&quot;]
+    end
+
+    subgraph DP[&quot;Data Plane: Four Role-Specific Clusters&quot;]
+        EC[&quot;Environment Cluster (EnvManager on K8s CPU Nodes)&quot;]
+        GC[&quot;ActorGen Cluster (vLLM / SGLang on H800 + H20)&quot;]
+        RC[&quot;Reward Cluster (Serverless FC / Reward API)&quot;]
+        TC[&quot;ActorTrain Cluster (Megatron on H800)&quot;]
+    end
+
+    RM -. &quot;Resource Binding (R1)&quot; .-&gt; DP
+    PR -. &quot;Instantiates Clusters &amp; Workers&quot; .-&gt; DP
+
+    RS --&gt; EC
+    EC -- &quot;Obs &amp; History&quot; --&gt; LP
+    LP -- &quot;Affinity-Routed Gen Request&quot; --&gt; GC
+    GC -- &quot;Action Callback&quot; --&gt; EC
+    EC -- &quot;Completed Trajectory (R2)&quot; --&gt; RC
+    RC -- &quot;Scored Trajectory (R3)&quot; --&gt; SB
+    SB -- &quot;get_batch (α=1, R4)&quot; --&gt; TC
+    TC -- &quot;Async Weight Update (NCCL / Mooncake)&quot; --&gt; GC</pre></div></div>
+<h4 id="sec-22-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果你熟悉 K8s + Ray 的分层哲学，ROLLART 的三平面设计非常直观：</p>
+<ul>
+<li><strong>Resource Plane</strong> 相当于“异构版 Ray Placement Group + K8s Scheduler 视图”（底层用 Redis 维护全局池状态），只管把不同角色的 Worker 放到对的硬件池里；</li>
+<li><strong>Data Plane</strong> 类似 <code>verl</code> 的 <code>RayWorkerGroup</code>，用 <code>Cluster</code> 把成百上千个底层 Megatron/vLLM/Env Worker 封装成单控制器（Single-Controller）下的统一代理；</li>
+<li><strong>Control Plane</strong> 则是这套系统真正的灵魂——它把 <code>EnvManager</code>、推理引擎和训练引擎之间的硬同步砍断，用 <code>LLMProxy</code> 做请求网关、用 <code>SampleBuffer</code> 做异步削峰队列，让算法工程师完全不用自己写异步调度代码。</li>
+</ul>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：三平面分层把“用户写什么逻辑（§5）”和“系统怎么异步编排与容错（§6）”彻底解耦，既保留了单控制器易用性，又完整支撑 R1–R4。</li>
+<li><span class="tag tag-proven">实验证明的</span>：架构本身在 §4 仅做概念展示，其端到端吞吐收益（2.65–4.58× over Sync）与 3,000+ GPU 稳定性由 §7 和 §8 实证。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>中心化瓶颈风险</strong>：Figure 7 中所有 <code>EnvManager</code> 的生成请求都流经 <code>LLMProxy</code>，所有完成轨迹都汇入 <code>SampleBuffer</code>。当集群扩展到 3,000+ GPU、同时跑数万个容器环境时，<code>LLMProxy</code> 和 <code>SampleBuffer</code> 是单点进程还是分片/多实例部署？§4 并未给出它们的水平扩展拓扑。</li>
+<li><strong>跨集群网络抽象过于理想化</strong>：Figure 7 将 <code>ActorTrain</code>、<code>ActorGen</code>、<code>Environment</code> 画在统一分布式运行时（Ray）下，但实际生产中 K8s CPU 沙箱集群与训练 GPU 集群往往跨网段/跨租户，Ray 集群跨网域的心跳与对象引用（ObjectRef）治理细节在 §4 被一笔带过。</li>
+<li><span class="tag tag-link">衔接下一节</span>：明确了三平面的职责边界后，§5 展开用户可见的资源面与数据面编程接口（装饰器与 <code>Cluster</code> 代理机制）。</li>
+</ul>
+<h4 id="sec-23-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>代码规模</strong>：约 <code>60k</code> 行 Python 代码（基于 Ray、Megatron-LM、vLLM/SGLang、Mooncake 与 K8s 构建）。</li>
+<li><strong>核心角色集群</strong>：固定抽象为 4 个 <code>Cluster</code>（<code>ActorTrain</code>、<code>ActorGen</code>、<code>Reward</code>、<code>Environment</code>）+ 2 个控制面解耦组件（<code>LLMProxy</code>、<code>SampleBuffer</code>）。</li>
+</ul>
+<h4 id="sec-24-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>single-controller programming model</strong>（单控制器编程模型）：由一个中心 Driver 进程按顺序调用各分布式 <code>Cluster</code> 的方法，隐藏底层 SPMD 多机通信复杂度（<code>verl</code> 与 ROLLART 均采用）。</li>
+<li><strong>materialize</strong>（实例化/具象化）：文中指 <code>Pipeline Runner</code> 将声明式的 <code>Worker</code>/<code>Cluster</code> 配置真正拉起为运行在 Megatron/vLLM 上的进程组。</li>
+<li><strong>mediate</strong>（中介/代理转发）：<code>LLMProxy</code> 在 <code>EnvManager</code> 与推理 Worker 之间充当中介网关，解耦客户端与服务端实例。</li>
+<li><strong>abstraction boundary</strong>（抽象边界）：三平面之间各司其职的分层接口，使算法开发与异构调度互不侵入。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-25-5-programmable-resource-and-data-pla" class="heading-l3">§5 Programmable Resource and Data Planes（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：§5 介绍 ROLLART 面向算法工程师的声明式编程接口，核心是 <code>Worker</code>（最小执行单元）和 <code>Cluster</code>（管理同类 Worker 组的单控制器代理）两层抽象。用户通过三个 Python 装饰器表达意图：<code>@rdist.register(mode=&quot;execute_all&quot;)</code> 实现跨 Worker 广播执行、<code>@rdist.hw_mapping(hw_affinity=...)</code> 按任务域标签（<code>tag_name</code>）声明异构 GPU 亲和映射（如 FrozenLake 路由到 H800、默认路由到 H20）、<code>@rdist.register_serverless(...)</code> 将打分函数透明重定向至外部 FaaS 端点（Listing 1–2）。底层 <code>ResourceManager</code> 借助 Redis 维护全局资源视图，并在首选硬件不可用时自动降级（opportunistic fallback）到兼容资源池以保证前向进度。</li>
+<li><span class="tag tag-link">衔接下一节</span>：资源面与数据面完成静态装配后，真正的动态调度重头戏全部交给完全由系统接管的控制面，§6 随即展开轨迹级异步执行、6 步权重同步协议及三项跨层优化。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-26-6-system-managed-control-plane-重点精读" class="heading-l3">§6 System-Managed Control Plane（🔥 重点精读）</h3>
+<h4 id="sec-27-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Non-blocking trajectory-level rollout via <code>LLMProxy</code> and <code>EnvManager</code> (§6.1)</strong>: Each inference worker runs a command-driven event loop polling <code>ADD</code>/<code>ABORT</code> commands between prefill/decode engine steps so enqueueing or canceling never stalls active GPU batches; pre-registered callbacks immediately return finished generations to per-environment <code>EnvManager</code> loops, and completed trajectories trigger non-blocking serverless reward scoring without waiting for batch barriers (Figure 8).</li>
+<li><strong>Six-step bounded-staleness weight synchronization protocol (§6.2)</strong>: To overlap training with rollout across clusters, each iteration executes ① <code>get_batch</code> → ② <code>suspend</code> → ③ <code>update</code> → ④ <code>resume</code> → ⑤ <code>recomp &amp; rollout</code> (rebuilding KV caches for in-flight trajectories under the new weights so they resume without restarting from scratch) in parallel with ⑥ <code>train_step</code> (Figure 9).</li>
+<li><strong>Per-step staleness enforcement and bounded buffer memory (§6.2)</strong>: Unlike AReaL (which checks staleness only at trajectory start), ROLLART enforces a per-trajectory bound <span class="math-inline">\(\alpha\)</span> at every iteration, aborting any trajectory initiated before version <span class="math-inline">\(n - \alpha\)</span>; with <span class="math-inline">\(E\)</span> concurrent environments, this bounds <code>SampleBuffer</code> occupancy to <span class="math-inline">\(O(\alpha \cdot E)\)</span> and eagerly evicts stale samples before <code>get_batch</code> (default <span class="math-inline">\(\alpha = 1\)</span>).</li>
+<li><strong>Three cross-cutting optimizations (§6.3)</strong>: ROLLART adds (i) an asynchronous Mooncake weight-update engine that bucketizes (e.g., 1 GB) and pushes weights once from training to a CPU-resident store over Ethernet so inference workers pull on demand over fast intra-cluster links, (ii) <strong>redundant environment rollouts</strong> that over-provision environments and cancel stragglers once the target GRPO batch is collected, and (iii) optional <strong>Prefill-Decoding (PD) disaggregation</strong> routing prefill to H800 and decode to H20.</li>
+</ol>
+<h4 id="sec-28-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果把整个 ROLLART 比作一个微服务化的分布式流处理系统，§6 就是它的调度内核。</p>
+<ul>
+<li><strong>轨迹级异步（§6.1）</strong> 把“同步批处理”改成了“事件驱动的 Actor 模型”：每个 <code>EnvManager</code> 就是一个独立的 Ray Actor 状态机，自己管 <code>reset</code> → 问 <code>LLMProxy</code> 要动作 → <code>step</code> → 完成即丢给 Serverless Reward。而 vLLM/SGLang 推理 Worker 内部做了一个细粒度的事件循环，只在每一步 Decode/Prefill 间隙处理 <code>ADD</code>/<code>ABORT</code> 指令，做到“插队”和“强杀长尾”都不卡 GPU。</li>
+<li><strong>6 步权重同步协议（§6.2）</strong> 是异步 RL 最容易踩坑的地方：权重更新时，正在跑的半截轨迹怎么办？全丢掉太浪费，不更新直接续跑又会严重 off-policy。ROLLART 的做法是先 <code>suspend</code> 冻结新请求，更新完权重后 <code>resume</code>，对在途轨迹做一次 <strong>KV-Cache 重算（recomputation）</strong> 再继续生成，同时训练集群并行跑 <code>train_step</code>。而且它的陈旧度检查比 AReaL 更严格：不是只在轨迹诞生时检查一次，而是每轮迭代都检查，彻底防止一条超长尾轨迹横跨 3–4 个模型版本污染梯度。</li>
+<li><strong>跨层优化（§6.3）</strong> 中的 <strong>Mooncake 权重中转</strong> 和 <strong>冗余环境 Rollout（Speculative / Hedged Rollout）</strong> 极具工程巧思：跨集群带宽窄（200 Gbps 以太网），如果训练集群直接 NCCL 广播给几十个推理节点会把网络打爆；先推一份到 CPU 内存驻留的 Mooncake Store，再让推理节点走集群内 400 Gbps IB 各自按需拉取，既省跨集群带宽又完美掩盖延迟。</li>
+</ul>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：系统全自动控制面彻底消除了批次同步气泡与长尾阻塞；每步检查的 <span class="math-inline">\(\alpha=1\)</span> 上界在收敛稳定性和吞吐之间达到最优；三项跨层优化分别化解跨集群通信、环境故障/慢尾、以及单任务内 PD 异构问题。</li>
+<li><span class="tag tag-proven">实验证明的</span>：轨迹级异步在高方差环境下提速 1.23–2.27×（§7.3）；Mooncake 异步拉取掩盖了 67–78% 的 Pull 延迟，将 32B 暴露开销压至 9.6 s（§7.4）；冗余环境 Rollout 最高提速 1.62×（§7.4）；PD 分离在 MoE 模型上提速 1.11–1.21×（§7.4）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>KV 重算开销未单独量化</strong>：第 ⑤ 步对所有在途（in-flight）轨迹做 KV-Cache 重算，在 SWE-bench 这种 32k 长上下文、30–50 轮的场景下，每次权重更新触发的批量 Prefill 重算会消耗多少算力、是否会瞬间打满 H20（算力弱）？论文未给出该项开销的专项拆解。</li>
+<li><strong>冗余 Rollout 的统计偏差（Selection Bias）</strong>：冗余启动更多环境并“先到先得、掐掉慢尾”，在工程上确实能提速 1.62×，但在 RL 算法上会系统性丢弃需要更多轮次/更难解决的长轨迹（survivorship bias），论文未评估冗余 Rollout 对 SWE-bench 等长程任务最终收敛精度的影响。</li>
+<li><strong>GRPO 组内完整性处理未明说</strong>：GRPO 需要同一个 Prompt 的 <span class="math-inline">\(G=8\)</span> 条轨迹都齐了才能算组内优势。如果其中 1 条因为超过 <span class="math-inline">\(\alpha=1\)</span> 被 <code>ABORT</code> 了，是整组作废还是补采样？§6.2 只提了“轨迹级丢弃”，未详述对 GRPO 组对齐的影响。</li>
+<li><span class="tag tag-link">衔接下一节</span>：完整机制讲完后，§7 通过 128 GPU 异构集群上的端到端对比、四项需求消融、跨层优化评测与“分离税”量化，全面检验 ROLLART 的实际收益。</li>
+</ul>
+<h4 id="sec-29-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>每轨迹有界陈旧约束（Per-Trajectory Staleness Bound）</strong>：</li>
+</ul>
+<div class="math-block">\[
+v_{\text{init}}(\tau) \ge n - \alpha
+\]</div>
+<ul>
+<li><span class="math-inline">\(n\)</span>：当前 Agent LLM 的最新权重版本号；</li>
+<li><span class="math-inline">\(v_{\text{init}}(\tau)\)</span>：轨迹 <span class="math-inline">\(\tau\)</span> 启动采样时所使用的模型权重版本；</li>
+<li><span class="math-inline">\(\alpha\)</span>：允许的最大陈旧度上界（默认 <span class="math-inline">\(\alpha = 1\)</span>）；任何不满足 <span class="math-inline">\(v_{\text{init}}(\tau) \ge n - \alpha\)</span> 的在途或缓冲轨迹都会在每次迭代中被立即中止（<code>ABORT</code>）或驱逐。</li>
+<li><strong>SampleBuffer 内存上界</strong>：</li>
+</ul>
+<div class="math-block">\[
+\left|\text{SampleBuffer}\right| = O(\alpha \cdot E)
+\]</div>
+<ul>
+<li><span class="math-inline">\(E\)</span>：系统并发运行的环境（<code>EnvManager</code>）数量；通过版本窗口与 <code>get_batch</code> 前的主动驱逐（eager eviction），保证缓冲区不会因乱序完成而无限膨胀。</li>
+<li><strong>Mooncake 权重分桶粒度</strong>：默认约 <code>1 GB</code> 一个 bucket，训练侧写一次跨集群以太网，推理侧通过零拷贝（zero-copy）按需拉取。</li>
+</ul>
+<h4 id="sec-30-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>event loop</strong>（事件循环）：推理 Worker 内部非阻塞轮询 <code>ADD</code>/<code>ABORT</code> 控制指令并驱动引擎步进的循环机制。</li>
+<li><strong>in-flight trajectory</strong>（在途轨迹）：权重更新触发 <code>suspend</code> 时尚未结束、仍处于多轮交互中间态的轨迹。</li>
+<li><strong>KV cache recomputation</strong>（KV 缓存重算）：权重更新后，用在途轨迹已有的 Token 历史在新权重下重新做一次 Prefill，避免从第 0 轮重跑。</li>
+<li><strong>eager eviction</strong>（主动驱逐）：<code>get_batch</code> 组批前立即清理超期陈旧轨迹，防止缓冲区堆积与脏样本混入。</li>
+<li><strong>bucketize</strong>（分桶打包）：将模型参数切分为固定大小（如 1 GB）的块流式发布到 Mooncake，便于流水线重叠传输。</li>
+<li><strong>redundant environment rollouts</strong>（冗余环境采样）：类似分布式系统里的 hedged requests，多开环境池以空间换时间、掐尾容错。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-31-7-evaluation-重点精读" class="heading-l3">§7 Evaluation（🔥 重点精读）</h3>
+<h4 id="sec-32-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>End-to-end convergence and throughput gains (§7.2)</strong>: Evaluated on Qwen3 (8B–32B, 32k context, GRPO bs=512, <span class="math-inline">\(G=8\)</span>) across 96 H800 + 32 H20 GPUs (at ~83% of the 128-H800 baselines&#x27; per-GPU-hour cost), ROLLART (<span class="math-inline">\(\alpha=1\)</span>) cuts time-to-target-score (0.85 on Qwen3-32B) by 2.05× vs. Sync+, 1.35× vs. One-off, and 1.31× vs. AReaL, achieving 2.65–4.58× overall throughput over Sync and superior scaling from 64 to 128 GPUs (1.33–2.08× over Sync+, Figure 10).</li>
+<li><strong>Ablations validate all four requirements R1–R4 (§7.3)</strong>: Cost-equivalent affinity routing (64 H800 + 24 H20) reduces step time by 1.30–1.68× over H20-only and 1.12–1.37× over H800-only (Figure 11a); trajectory-level rollout beats batched interaction by 1.23–2.27× as environment latency std-dev <span class="math-inline">\(\sigma\)</span> grows from 1 s to 10 s (Figure 11b); serverless reward offloading raises reward-GPU utilization from 5.8% (~6%) to 88.0% and halves rollout time from 158 s to 77 s (Figure 12); relaxing <span class="math-inline">\(\alpha\)</span> beyond 1 gives at most 1.22× step-time gain while degrading late-stage convergence (Figure 13).</li>
+<li><strong>Cross-cutting optimizations deliver substantial incremental speedups (§7.4)</strong>: Asynchronous Mooncake weight transfer reduces step time by 1.10–1.16× over <code>verl</code>&#x27;s NCCL broadcast, hiding 67–78% of pull latency and leaving only 1.4–9.6 s exposed vs. 38.6–157.0 s unoverlapped (Table 4); redundant environment rollouts speed up GEM-math rollouts by up to 1.62× (Figure 14b); PD disaggregation yields 1.11–1.21× speedup on MoE (Qwen3-30B-A3B) vs. a modest 1.03–1.05× on dense Qwen3-32B (Table 5).</li>
+<li><strong>Disaggregation tax is small and well-amortized (§7.5)</strong>: Beyond the 1.4–9.6 s exposed weight-pull cost, per-call environment interaction I/O averages 0.02 s (max 1.4 s, up to 2.7 MB) and serverless reward I/O averages 0.01 s (max 2.1 s, up to 5.2 MB), confirming data movement does not erode disaggregation gains.</li>
+</ol>
+<h4 id="sec-33-主结果图-qwen3-32b-相对-sync-的单步提速比-对应原文-f" class="heading-l4">主结果图（Qwen3-32B 相对 Sync+ 的单步提速比，对应原文 Figure 10a/b）</h4>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">xychart-beta
+    title &quot;Qwen3-32B Step-Time Speedup Relative to Sync+ (Target Score 0.85)&quot;
+    x-axis [&quot;Sync+&quot;, &quot;One-off&quot;, &quot;AReaL&quot;, &quot;ROLLART (a=1)&quot;]
+    y-axis &quot;Relative Speedup (x)&quot; 0 --&gt; 2.5
+    bar [1.00, 1.52, 1.56, 2.05]</pre></div></div>
+<h4 id="sec-34-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§7 的实验设计非常严谨，堪称 OSDI 系统论文的范本——它不仅把 <code>Sync</code> 加强成了带有异步环境/异步打分/Serverless 的 <code>Sync+</code> 作为强基线，还把 One-off 和 AReaL 都在同一套代码库里复现并同样叠加了 <code>Sync+</code> 优化，确保对比完全聚焦在“有界陈旧控制 + 硬件亲和映射”的核心增量上。更亮眼的是，ROLLART 在跑出最高吞吐的同时，因为混用了 32 张便宜的 H20，单位 GPU 小时成本反而只有纯 128×H800 基线的 <strong>83%</strong>（既更快又更省钱）。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：ROLLART 在不损收敛精度的前提下全面超越同步、One-off 和 AReaL 基线；R1–R4 每一项设计都有独立正收益；分离架构引入的跨集群/跨网络“分离税”微不足道。</li>
+<li><span class="tag tag-proven">实验证明的</span>：</li>
+<li>Qwen3-32B 达到验证集 0.85 分的时间，ROLLART（<span class="math-inline">\(\alpha=1\)</span>）比 Sync+ / One-off / AReaL 分别快 <code>2.05×</code> / <code>1.35×</code> / <code>1.31×</code>，相对标准 Sync 吞吐提升 <code>2.65–4.58×</code>（Figure 10）。</li>
+<li>逐项消融：R1 异构映射快 <code>1.12–1.37×</code>（相对纯 H800）；R2 轨迹级异步快 <code>1.23–2.27×</code>；R3 Serverless Reward 把打分 GPU 利用率从 <code>5.8%</code> 拉到 <code>88.0%</code> 且 Rollout 耗时从 <code>158 s</code> 砍半至 <code>77 s</code>；R4 证明 <span class="math-inline">\(\alpha=1\)</span> 是吞吐与收敛的最佳平衡点。</li>
+<li>跨层优化与分离税：Mooncake 将 32B 权重暴露拉取时间从 <code>157.0 s</code> 压到 <code>9.6 s</code>（Table 4）；轨迹与打分网络 I/O 均值分别仅 <code>0.02 s</code> 和 <code>0.01 s</code>（§7.5）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>AReaL 与 Laminar 的对比有局限</strong>：AReaL 是作者在自家代码库里重实现的，Laminar 因闭源只做了“能力分解下界估算”，未跑真实系统端到端对比。</li>
+<li><strong>R2 消融用的是合成高斯分布</strong>：Figure 11b 中环境延迟是用 <span class="math-inline">\(\mu=10\text{s}, \sigma\in[1,10]\text{s}\)</span> 的高斯分布人工注入的，并未在 §7.3 直接展示真实 SWE-bench Docker 集群上 R2 的隔离收益（虽然 §8 补了生产数据）。</li>
+<li><strong>PD 分离在稠密模型上收益极小</strong>：Table 5 显示 Qwen3-32B 稠密模型开启 PD 分离仅提速 <code>1.03–1.05×</code>，且 3P1D 配置甚至性能最差（单 Decode 节点成瓶颈），说明细粒度 PD 分离对配比极度敏感，目前仍需人工调参。</li>
+<li><strong>R3 Serverless 计费成本未折算</strong>：Serverless 平台把“本地 GPU 利用率”从 6% 提到了 88%，但云端 FaaS 按调用/GPU 秒计费的实际账单开销未与本地预留 GPU 做美元成本对比。</li>
+<li><span class="tag tag-link">衔接下一节</span>：128 卡受控实验验证完所有设计指标后，§8 直接把视角拉到 3,000+ GPU 的阿里通义真实生产集群，暴露受控实验里看不到的超大规模痛点。</li>
+</ul>
+<h4 id="sec-35-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>实验集群与成本</strong>：<code>96×H800 + 32×H20</code>（共 128 GPU），集群内 <code>400 Gbps IB</code>，跨集群 <code>200 Gbps Ethernet</code>；GRPO <code>bs=512, G=8</code>；ROLLART 每 GPU 小时成本约为纯 128×H800 基线的 <code>83%</code>。</li>
+<li><strong>Mooncake 跨集群权重传输拆解（Table 4，单位：秒）</strong>：</li>
+<li>8B：Naive <code>38.6 s</code> → Push <code>32.4 s</code> / Acc. Pull <code>6.2 s</code> → <strong>Exposed Pull <code>1.4 s</code></strong>。</li>
+<li>14B：Naive <code>84.1 s</code> → Push <code>67.8 s</code> / Acc. Pull <code>16.3 s</code> → <strong>Exposed Pull <code>5.1 s</code></strong>。</li>
+<li>32B：Naive <code>157.0 s</code> → Push <code>127.3 s</code> / Acc. Pull <code>29.7 s</code> → <strong>Exposed Pull <code>9.6 s</code></strong>（掩盖 <code>67–78%</code> 的 Pull 延迟）。</li>
+<li><strong>PD 分离 Rollout 耗时（Table 5，SWE 任务，bs=128，32k）</strong>：</li>
+<li>Qwen3-32B（稠密）：1P3D <code>722.7 s</code> vs. Colocate <code>741.2 s</code>（<code>1.03×</code>）；2P2D <code>701.6 s</code> vs. <code>734.9 s</code>（<code>1.05×</code>）。</li>
+<li>Qwen3-30B-A3B（MoE）：1P3D <code>294.8 s</code> vs. <code>327.4 s</code>（<code>1.11×</code>）；2P2D <code>251.1 s</code> vs. <code>305.2 s</code>（<code>1.21×</code>）。</li>
+<li><strong>分离税（§7.5）</strong>：环境交互 I/O 最大 <code>2.7 MB</code>（均值 <code>0.02 s</code>，最大 <code>1.4 s</code>）；Serverless Reward I/O 最大 <code>5.2 MB</code>（均值 <code>0.01 s</code>，最大 <code>2.1 s</code>）。</li>
+</ul>
+<h4 id="sec-36-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>time-to-score</strong>（达标耗时）：模型在验证集达到目标精度（如 0.85）所需的真实挂钟时间，比纯吞吐更能反映异步 RL 的有效速度。</li>
+<li><strong>disaggregation tax</strong>（分离税）：将单体系统拆成多集群后额外引入的跨网络传输、序列化与协调开销。</li>
+<li><strong>exposed overhead</strong>（暴露开销）：未能被异步流水线掩盖、直接计入关键路径的剩余延迟。</li>
+<li><strong>feature-decomposition argument</strong>（特性分解论证）：面对闭源基线（Laminar）时，通过逐项拆解其缺失优化的独立增益来推导性能下界的评估手法。</li>
+<li><strong>scaling efficiency</strong>（扩展效率）：GPU 数量倍增（64 → 96 → 128）时吞吐同步增长的保持比例。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-37-8-rollart-in-production-重点精读" class="heading-l3">§8 ROLLART in Production（🔥 重点精读）</h3>
+<h4 id="sec-38-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Extreme production workload tails at 3,000+ GPU scale</strong>: Deployed for 9 months across thousands of jobs and evaluated on a week-long &gt;3,000-GPU run training a hundreds-of-billions-parameter MoE LLM for Qoder (prompts up to 12k, responses up to 46k, average turns 1–48 across tasks), production traces show persistent stragglers where max response length exceeds 5× the mean (peaking at 9×) and max environment-interaction turns exceed 40× the mean (Figure 15a).</li>
+<li><strong>Blocking <code>get_batch</code> remains the dominant production bottleneck</strong>: Even with a 1:5 train-to-generation GPU ratio and <span class="math-inline">\(\alpha=1\)</span>, the longest iteration still reaches 1.5 hours; waiting on <code>SampleBuffer</code> via <code>get_batch</code> causes up to 62% GPU idleness on the training cluster, and eliminating it would ideally cut total training time by 22% (Figure 15b).</li>
+<li><strong>Characterization-driven tuning and multi-tiered container caching</strong>: Adjusting the train-to-gen GPU ratio and MoE prefix caching yields a 1.66× speedup over the first 25 steps (Figure 15c). To fix Docker <code>env.reset</code> failures observed in 7 of 60 iterations, a two-tier cache (internal registry mirror + distributed load-balanced node cache) pushes <code>env.reset</code> success rate above 99.99% (with &gt;99.99% finishing under 1 minute and ≤10 heavy-tailed events across hundreds of thousands of resets).</li>
+<li><strong>Multi-layer fault isolation and recovery</strong>: Persistent sessions with exponential backoff handle environment timeouts, K8s and serverless platforms manage env/reward workers, failing inference workers restart locally before migrating stored trajectories to healthy peers, and training workers recover from checkpoints—resulting in only one observed failure during the entire week-long run.</li>
+</ol>
+<h4 id="sec-39-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§8 是整篇论文对做 <strong>K8s + Ray Agentic RL</strong> 的工程师最具含金量的一节——它没有只报喜，而是把 3,000 卡真实跑 Qoder MoE 的丑陋长尾与未解痛点全摊在了桌面上：</p>
+<ol>
+<li><strong>长尾比实验室夸张得多</strong>：单步内最长环境交互轮数竟然超过均值的 <strong>40 倍</strong>，最长生成达到均值的 <strong>9 倍</strong>。这意味着在生产级 Agentic RL 中，任何同步或弱异步调度都会被瞬间打穿。</li>
+<li><strong>K8s 容器冷启动是头号稳定性杀手</strong>：60 个迭代里就有 7 个撞上镜像拉取与网络故障。ROLLART 的工程解法非常实用——在外部镜像仓和 K8s 计算节点之间加了两级缓存（内部镜像 Mirror + 分布式负载均衡缓存），把 <code>env.reset</code> 成功率干到 <code>&gt;99.99%</code>。</li>
+<li><strong>暴露了留给后来者的最大 Research Gap</strong>：哪怕用了 1:5 的训练/推理卡配比和 <span class="math-inline">\(\alpha=1\)</span> 异步，<code>SampleBuffer</code> 凑不齐 batch 导致的 <code>get_batch</code> 阻塞，依然让训练集群最高 <strong>62% 的时间在干等</strong>！</li>
+</ol>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：ROLLART 经受住了 9 个月数千作业和 3,000+ GPU 一周连续训练百亿级 MoE 模型的生产考验；先验任务域画像足以指导静态配比；多级镜像缓存与分层容错保障了超高稳定性。</li>
+<li><span class="tag tag-proven">实验证明的</span>：</li>
+<li>资源配比与 MoE Prefix Caching 调优在前 25 步带来 <code>1.66×</code> 端到端加速（Figure 15c）。</li>
+<li>多级镜像缓存使 <code>env.reset</code> 成功率 <code>&gt;99.99%</code>、99.99% 以上在 1 分钟内完成、数十万次重置中重尾事件 <code>≤10</code> 次。</li>
+<li>一周 3,000+ GPU 连续运行仅发生 1 次训练级故障。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong><code>get_batch</code> 空转高达 62% 却未解决</strong>：论文自己承认消除 <code>get_batch</code> 阻塞可再省 22% 训练时间，这说明静态 1:5 的 GPU 配比无法适应不同迭代间波动剧烈的长尾步（最长单步 1.5 小时），需要<strong>动态弹性扩缩容（Rollout/Train 弹性借卡）</strong>或更细粒度的容器层加速来填平 <code>SampleBuffer</code> 的断流。</li>
+<li><strong>容器池优化仅止步于镜像拉取</strong>：多级缓存解决了“拉镜像慢/失败”，但并未解决容器启动后的 CPU/内存/磁盘 I/O 争抢、GRPO 同组 <span class="math-inline">\(G=8\)</span> 个相同 Repo 容器重复拷贝文件系统的冗余（OverlayFS / Snapshot 共享），也没有披露 K8s 侧具体的 Pod 编排规模与节点密度。</li>
+<li><span class="tag tag-link">衔接下一节</span>：复盘完生产实战的收益与遗留问题后，§9 坦诚讨论系统的适用边界、静态映射的自动化方向以及与相关工作的区别。</li>
+</ul>
+<h4 id="sec-40-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>生产规模</strong>：<code>&gt;3,000 GPUs</code>，连续运行 <code>1 周</code>，百亿参数级 MoE（Qoder 产品）；9 个月累计运行数千个 Agentic RL 任务。</li>
+<li><strong>生产负载长尾画像（Figure 15a/b）</strong>：</li>
+<li>Prompt 最长 <code>12k</code> tokens，Response 最长 <code>46k</code> tokens，任务平均轮数 <code>1–48</code> 轮。</li>
+<li>长尾倍数：最大回复长度 <code>&gt;5×</code> 均值（峰值 <code>9×</code>）；最大环境交互轮数 <code>&gt;40×</code> 均值。</li>
+<li>最长单步耗时 <code>1.5 小时</code>；训练侧 <code>get_batch</code> 空转最高占单步 <code>62%</code>（消除后理想可降总训练时间 <code>22%</code>）。</li>
+<li><strong>调优与缓存收益（Figure 15c）</strong>：</li>
+<li>资源配比（1:5 Train:Gen）+ MoE Prefix Caching 调优：<code>1.66×</code> 加速（前 25 步）。</li>
+<li>多级镜像缓存：<code>env.reset</code> 成功率 <code>&gt;99.99%</code>，<code>&lt;1 min</code> 完成率 <code>&gt;99.99%</code>，重尾初始化 <code>≤10</code> 次 / 数十万次重置。</li>
+</ul>
+<h4 id="sec-41-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>multi-tiered cache</strong>（多级缓存）：内部镜像仓库镜像（mirror）+ 计算节点与仓库间的分布式负载均衡缓存，用于吸收并发 <code>env.reset</code> 镜像拉取洪峰。</li>
+<li><strong>exponential backoff</strong>（指数退避）：网络连接超时后按指数递增等待间隔重试的容错策略，避免雪崩。</li>
+<li><strong>persistent session</strong>（长连接/持久会话）：复用客户端与容器环境间的连接状态，减少高频小包交互的建连超时。</li>
+<li><strong>fault isolation</strong>（故障隔离）：将环境、打分、推理、训练四类节点的故障限制在各自边界内独立恢复，防止单点异常拖垮全局训练。</li>
+<li><strong>train-to-generation GPU ratio</strong>（训推卡配比）：异步 RL 中分配给训练集群与 Rollout 集群的 GPU 数量比（生产中为 1:5）。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-42-9-discussion-and-related-work-扫一下就够" class="heading-l3">§9 Discussion and Related Work（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：作者非常坦诚地指出了 ROLLART 的两大局限与适用边界（Operational Regime）：① 目前 <code>@rdist.hw_mapping</code> 仍是静态的任务域声明，若任务内部在训练中途发生 Prefill/Decode 比例漂移，需要未来引入轻量级在线 Profiler 动态重路由并自动调节 PD 分离比例；② 在<strong>纯同构集群</strong>（R1 退化为无操作）、<strong>严格 On-policy 轻量任务</strong>（R4 无收益）或<strong>无弹性 Serverless 平台</strong>（R3 无法落地）的部署下，ROLLART 收益有限，此时仅 R2 轨迹级异步与冗余环境 Rollout 仍普遍适用。最后梳理了 RL 后训练系统（<code>verl</code>、OpenRLHF、AReaL、StreamRL、Laminar、RollPacker）与资源分离系统（DistServe、Splitwise、Mooncake、MegaScale-Infer）的脉络。</li>
+<li><span class="tag tag-link">衔接下一节</span>：完成边界反思与文献定位后，§10 对全文贡献与核心数据作简明收尾。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-43-10-conclusion-扫一下就够" class="heading-l3">§10 Conclusion（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：ROLLART 通过四项核心设计（R1 硬件亲和映射、R2 轨迹级异步 Rollout、R3 无状态 Reward Serverless 卸载、R4 有界陈旧异步训练）构建了面向异构分离集群的多任务 Agentic RL 训练系统，在 128 卡受控实验上取得 1.31–2.05× 的步时缩减，并在 3,000+ GPU 生产集群一周连续训练中验证了大规模吞吐与容错能力。</li>
+</ul>
+<hr class="section-divider">
+<h2 id="step-2" class="heading-l2" data-step="2">第 2 步：输出与复盘</h2>
+<h3 id="sec-45-1-takeaway-ai-infra-视角" class="heading-l3">1. Takeaway（AI Infra 视角）</h3>
+<ol>
+<li><strong>Agentic RL 的系统瓶颈已经从“纯 GPU 推理”演变为“四维异构木桶”</strong>：当任务从单轮数学题升级为 SWE-bench 级 30–50 轮代码沙箱交互，传统“Rollout = 带宽受限”和“生成占 80%+ 耗时”的假设全部失效——Prefill/Decode 双峰分化、K8s 容器 <code>env.reset</code> 故障（占 78.2%）、Reward GPU 空转（7.4%）和跨集群权重同步（32B 达 29.6 s）必须分池治之。</li>
+<li><strong>控制面“轨迹级解耦 + 严格每步陈旧上界”是异步 Agentic RL 的标准答案</strong>：用 <code>EnvManager</code> + <code>LLMProxy</code> 事件循环打碎批次同步，用 <span class="math-inline">\(\alpha=1\)</span> 的每步截断 + KV-Cache 重算保住收敛性，再用 Mooncake 分桶异步中转把 32B 跨集群权重同步的暴露延迟从 157 s 压到 9.6 s。</li>
+<li><strong>3,000 卡生产实践暴露了下一代系统的真正突破口</strong>：ROLLART 解决了“池子拆分”和“拉镜像失败”，但静态 1:5 训推配比导致的 <code>get_batch</code> 训练侧 62% 空转、以及 K8s 容器层面的深水区优化（同组镜像/文件系统共享、CPU 突发调度、冗余采样偏差治理）仍完全敞开。</li>
+</ol>
+<h3 id="sec-46-2-我能用上什么-针对-k8s-ray-verl-skyrl-agent" class="heading-l3">2. 我能用上什么（针对 K8s + Ray + <code>verl</code>/SkyRL Agentic RL 项目）</h3>
+<ul>
+<li><strong>直接复用的工程实践</strong>：</li>
+</ul>
+<ol>
+<li><strong>立项与 Profiling 框架</strong>：照搬 §3 的四维拆解（<code>env.reset</code> / <code>env.step</code> / <code>Reward</code> / <code>LLM Gen</code> / <code>Train</code>）去 Profile 你们当前的 K8s + Ray SWE-bench/多轮沙箱流水线，第一时间确认 <code>env.reset</code> 和 <code>get_batch</code> 的真实占比。</li>
+<li><strong>K8s 镜像两级缓存</strong>：在 K8s 沙箱集群立刻部署“内部镜像 Mirror + 节点/分布式缓存层”（如 Dragonfly / Harbor 镜像预热），先把并发 <code>env.reset</code> 成功率拉到 <code>&gt;99.99%</code>、避免网络拥塞污染实验数据。</li>
+<li><strong>轨迹级 <code>EnvManager</code> + 非阻塞 <code>LLMProxy</code> 改造</strong>：在 <code>verl</code> / SkyRL 中将批次级环境同步改为每轨迹独立的 Ray Actor 状态机，并引入 <span class="math-inline">\(\alpha=1\)</span> 的每步陈旧度校验与主动驱逐。</li>
+</ol>
+<ul>
+<li><strong>差异化研究切入点（ROLLART 没做透的 Gap）</strong>：</li>
+</ul>
+<ol>
+<li><strong>面向 GRPO 同组容器的 K8s/OS 底层加速</strong>：ROLLART 把 K8s 当黑盒（只加了镜像缓存）。针对 GRPO 同一 Prompt 启动 <span class="math-inline">\(G=8\)</span> 个同镜像/同 Repo 容器的特征，可深挖 <strong>OverlayFS 只读层共享、容器级 CRIU/Checkpoint-Restore 秒级克隆、或本地快照池复用</strong>，把 <code>env.reset</code> 从“1 分钟内”压到“亚秒级”。</li>
+<li><strong>消除 <code>get_batch</code> 62% 空转的弹性调度</strong>：ROLLART 静态划分 1:5 训推 GPU，导致长尾迭代训练卡严重空等；可在 Ray + K8s 上探索<strong>细粒度动态训推借卡（Elastic Colocation/Disaggregation）</strong>或<strong>在线 Profiler 驱动的动态硬件亲和重路由</strong>（直接回应 §9 提出的开放问题）。</li>
+<li><strong>无偏的慢尾治理</strong>：ROLLART 的冗余环境 Rollout（1.62×）靠“掐掉慢尾”提速，存在样本选择偏差；可研究<strong>容器级 CPU 优先级抢占（Cgroup 动态提权给慢尾容器）</strong>来真正加速慢尾而不是丢弃慢尾。</li>
+</ol>
+<h3 id="sec-47-3-面试说法-3-5-句地道英文-含局限性" class="heading-l3">3. 面试说法（3–5 句地道英文，含局限性）</h3>
+<blockquote class="callout">
+<p>ROLLART (OSDI &#x27;26) is a disaggregated, multi-task agentic RL training system from HKUST and Alibaba that breaks the monolithic, homogeneous assumptions of prior RL frameworks like <code>verl</code> and AReaL. Built on Ray, vLLM, Megatron, and Mooncake, it separates resource placement, execution, and control planes to route prefill-heavy and decode-heavy tasks to cost-optimal GPUs (H800 vs. H20), decouple containerized environment interactions at trajectory granularity, offload bursty reward LLMs to serverless functions, and overlap training with rollout via a per-step <span class="math-inline">\(\alpha=1\)</span> bounded-staleness protocol and asynchronous Mooncake weight transfer—achieving 1.31–2.05× step-time reduction and scaling to a 3,000+ GPU week-long MoE production run. That said, it has clear limitations: its hardware-affinity mapping (<code>@hw_mapping</code>) is static and loses most of its edge on homogeneous clusters; its redundant rollout optimization risks selection bias by aborting long-horizon stragglers; and even in its 3,000-GPU production trace, blocking <code>get_batch</code> still leaves training GPUs idle up to 62% of the time, while Kubernetes container execution is treated largely as a black box beyond multi-tiered image caching.</p>
+</blockquote>
+<h3 id="sec-48-4-延伸阅读顺序-值得追的引用" class="heading-l3">4. 延伸阅读顺序 &amp; 值得追的引用</h3>
+<ul>
+<li><strong>推荐阅读路径（前置 → 本篇 → 后续）</strong>：</li>
+</ul>
+<ol>
+<li><strong>前置基础</strong>：<code>verl</code> / HybridFlow (EuroSys &#x27;25, [47]) 理解单控制器 + RayWorkerGroup 架构；AReaL (CoRR &#x27;25, [10]) 理解异步 RL 与陈旧度上界；Mooncake (CoRR &#x27;24, [38]) 理解 KVCache/权重中转存储。</li>
+<li><strong>本篇核心</strong>：<strong>ROLLART (OSDI &#x27;26)</strong>——异构分离 + 轨迹级异步 + 3,000 卡生产实证。</li>
+<li><strong>后续对照</strong>：<strong>RollPacker (NSDI &#x27;26, [12])</strong>（同一批作者，专攻长尾 Rollout 的 Tail Batching）与 <strong>Laminar (EuroSys &#x27;26, [45])</strong>（异步 RL 长尾重打包），对比“硬件异构解耦”与“同构长尾调度”两条路线。</li>
+</ol>
+<ul>
+<li><strong>最值得追的 3 篇原文关键引用</strong>：</li>
+<li><strong>[10] AReaL (2025)</strong>：ROLLART 在 §6.2 和 §7.2 最核心的异步对比基线，精读可看清“轨迹起点截断”与“每步截断 + KV 重算”的收敛差异。</li>
+<li><strong>[12] RollPacker (NSDI &#x27;26)</strong>：HKUST + Alibaba 同班人马的姊妹篇，专门解决长尾生成问题，和 ROLLART 结合看能拼出完整的阿里通义 RL Infra 版图。</li>
+<li><strong>[67] StreamRL (2025)</strong> / <strong>[45] Laminar (EuroSys &#x27;26)</strong>：同期最具代表性的分离式/异步 RL 系统，适合做 Related Work 横向对比。</li>
+</ul>
+<h3 id="sec-49-5-总词汇表-15-个核心术语-按重要性排序" class="heading-l3">5. 总词汇表（15 个核心术语，按重要性排序）</h3>
+<div class="table-scroll"><table><thead><tr><th>序号</th><th>英文术语</th><th>中文释义</th><th>在本文中的语境</th></tr></thead><tbody><tr><td>1</td><td><strong>disaggregated infrastructure</strong></td><td>分离式异构基础设施</td><td>将训练、推理、容器环境、打分拆分到各自最匹配的专用资源池（H800/H20/CPU/FaaS）。</td></tr><tr><td>2</td><td><strong>hardware-affinity workload mapping</strong></td><td>硬件亲和性负载映射</td><td>R1 核心机制，按任务域特征将 Prefill-heavy 路由至高算力 H800，Decode-heavy 路由至高带宽 H20。</td></tr><tr><td>3</td><td><strong>trajectory-level asynchrony</strong></td><td>轨迹级异步</td><td>R2 核心机制，每条轨迹独立推进生成、环境步进与打分，打破批次同步屏障。</td></tr><tr><td>4</td><td><strong>bounded-staleness asynchronous training</strong></td><td>有界陈旧异步训练</td><td>R4 核心机制，通过每步检查 <span class="math-inline">\(v_{\text{init}}(\tau) \ge n - \alpha\)</span> 兼顾训推并行重叠与策略收敛稳定。</td></tr><tr><td>5</td><td><strong>serverless offloading</strong></td><td>无服务器卸载</td><td>R3 核心机制，将低利用率（7.4%）且潮汐式的无状态 Reward 卸载至弹性 FaaS 平台。</td></tr><tr><td>6</td><td><strong>prefill-heavy / decode-heavy</strong></td><td>Prefill 密集型 / Decode 密集型</td><td>多轮长上下文交互任务吃算力（Prefill-heavy），少轮长思维链任务吃显存带宽（Decode-heavy）。</td></tr><tr><td>7</td><td><strong>dependency bubble</strong></td><td>依赖气泡</td><td>同步 RL 中昂贵 GPU 在等待权重同步或慢尾环境结束时产生的空闲停顿。</td></tr><tr><td>8</td><td><strong>heavy-tailed straggler</strong></td><td>重尾慢节点/慢轨迹</td><td>少数耗时远超均值的环境初始化或长轮次轨迹（生产中交互轮数可达均值 40× 以上）。</td></tr><tr><td>9</td><td><strong>KV cache recomputation</strong></td><td>KV 缓存重算</td><td>权重更新后为保留在途轨迹，在新权重下重算历史 Token 的 KV-Cache，避免从头采样。</td></tr><tr><td>10</td><td><strong>redundant environment rollouts</strong></td><td>冗余环境采样</td><td>超额启动 GRPO 环境池，凑够目标轨迹数后立即中止在途慢尾，最高提速 1.62×。</td></tr><tr><td>11</td><td><strong>disaggregation tax</strong></td><td>分离税</td><td>跨集群权重同步、轨迹与打分网络 I/O 带来的额外传输与协调开销。</td></tr><tr><td>12</td><td><strong>exposed overhead</strong></td><td>暴露开销</td><td>异步流水线未能掩盖、直接计入端到端单步延迟的残余通信耗时（如 32B 仅 9.6 s）。</td></tr><tr><td>13</td><td><strong>single-controller model</strong></td><td>单控制器模型</td><td>通过中心代理（<code>Cluster</code>）统一编排数千分布式 <code>Worker</code> 的编程范式。</td></tr><tr><td>14</td><td><strong>PD disaggregation</strong></td><td>Prefill-Decoding 分离</td><td>将单个请求的 Prefill 与 Decode 阶段分别调度到算力 GPU 与带宽 GPU 执行。</td></tr><tr><td>15</td><td><strong>multi-tiered cache</strong></td><td>多级镜像缓存</td><td>生产环境中用于解决 K8s 并发 <code>env.reset</code> 镜像拉取失败的两级缓存架构（成功率 <code>&gt;99.99%</code>）。</td></tr></tbody></table></div>
+  </main>
+
+  <button class="toc-fab" onclick="toggleToc(true)" aria-label="打开目录">☰ 目录</button>
+  <div class="toc-backdrop" id="toc-backdrop" onclick="toggleToc(false)"></div>
+  <aside class="toc-drawer" id="toc-drawer" aria-label="文章目录">
+    <div class="toc-header">
+      <span>📑 精读目录</span>
+      <button class="ctrl-btn" onclick="toggleToc(false)">关闭</button>
+    </div>
+    <div class="toc-list" id="toc-list">
+      <a class="toc-item l2" href="#step-0">第 0 步：粗读定位报告</a>
+<a class="toc-item l3" href="#sec-3-1-一句话说清">1. 一句话说清</a>
+<a class="toc-item l3" href="#sec-4-2-keshav-5-个-c-自检">2. Keshav 5 个 C 自检</a>
+<a class="toc-item l3" href="#sec-5-3-论证链图">3. 论证链图</a>
+<a class="toc-item l3" href="#sec-6-4-论文骨架-严格按原文目录">4. 论文骨架（严格按原文目录）</a>
+<a class="toc-item l3" href="#sec-7-5-关键图表-阅读顺序-先看-figure-3-figure-7-fig">5. 关键图表（阅读顺序：先看 Figure 3 → Figure 7 → Figure 10 → Figure 15）</a>
+<a class="toc-item l3" href="#step-1">6. 重点建议（第 1 步怎么分配精力）</a>
+<a class="toc-item l3" href="#sec-9-7-先修知识">7. 先修知识</a>
+<a class="toc-item l3" href="#sec-10-8-值不值得读-ai-infra-k8s-ray-视角">8. 值不值得读（AI Infra / K8s + Ray 视角）</a>
+<a class="toc-item l2" href="#step-1">第 1 步：分节精读</a>
+<a class="toc-item l3" href="#sec-12-1-introduction-扫一下就够">§1 Introduction（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-13-2-background-扫一下就够">§2 Background（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-14-3-characterization-and-requirements-">§3 Characterization and Requirements（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-19-4-system-overview-重点精读">§4 System Overview（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-25-5-programmable-resource-and-data-pla">§5 Programmable Resource and Data Planes（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-26-6-system-managed-control-plane-重点精读">§6 System-Managed Control Plane（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-31-7-evaluation-重点精读">§7 Evaluation（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-37-8-rollart-in-production-重点精读">§8 ROLLART in Production（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-42-9-discussion-and-related-work-扫一下就够">§9 Discussion and Related Work（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-43-10-conclusion-扫一下就够">§10 Conclusion（扫一下就够）</a>
+<a class="toc-item l2" href="#step-2">第 2 步：输出与复盘</a>
+<a class="toc-item l3" href="#sec-45-1-takeaway-ai-infra-视角">1. Takeaway（AI Infra 视角）</a>
+<a class="toc-item l3" href="#sec-46-2-我能用上什么-针对-k8s-ray-verl-skyrl-agent">2. 我能用上什么（针对 K8s + Ray + `verl`/SkyRL Agentic RL 项目）</a>
+<a class="toc-item l3" href="#sec-47-3-面试说法-3-5-句地道英文-含局限性">3. 面试说法（3–5 句地道英文，含局限性）</a>
+<a class="toc-item l3" href="#sec-48-4-延伸阅读顺序-值得追的引用">4. 延伸阅读顺序 &amp; 值得追的引用</a>
+<a class="toc-item l3" href="#sec-49-5-总词汇表-15-个核心术语-按重要性排序">5. 总词汇表（15 个核心术语，按重要性排序）</a>
+    </div>
+  </aside>
+
+  <div class="diagram-modal" id="diagram-modal" onclick="if(event.target===this) closeDiagramModal()">
+    <div class="diagram-modal-bar">
+      <span>🔍 图表全屏视图（支持双指缩放与拖动）</span>
+      <button class="ctrl-btn" onclick="closeDiagramModal()">关闭</button>
+    </div>
+    <div class="diagram-modal-body" id="diagram-modal-body"></div>
+  </div>
+
+  <script>
+    // 1. Theme & Font Size Persistence
+    const savedTheme = localStorage.getItem('paper_reader_theme') || 'paper';
+    const savedSize = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+
+    function applyFont(sz) {
+      const clamped = Math.max(14, Math.min(23, sz));
+      document.documentElement.style.setProperty('--body-size', clamped + 'px');
+      localStorage.setItem('paper_reader_font', clamped);
+    }
+    function adjustFont(delta) {
+      const cur = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+      applyFont(cur + delta);
+    }
+
+    // Store raw mermaid sources for clean theme re-rendering
+    const mermaidSources = [];
+    document.querySelectorAll('pre.mermaid').forEach((el, idx) => {
+      mermaidSources.push(el.textContent);
+      el.dataset.mIdx = idx;
+    });
+
+    function renderMermaidForTheme(theme) {
+      if (typeof mermaid === 'undefined') return;
+      const mTheme = theme === 'dark' ? 'dark' : (theme === 'paper' ? 'base' : 'default');
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: mTheme,
+        securityLevel: 'loose',
+        flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 36, rankSpacing: 44, padding: 14, wrappingWidth: 280 },
+        themeVariables: theme === 'paper' ? {
+          fontSize: '15px',
+          primaryColor: '#F4EFE4',
+          primaryTextColor: '#23201B',
+          primaryBorderColor: '#B45309',
+          lineColor: '#78716C',
+          secondaryColor: '#EFE9DC',
+          tertiaryColor: '#FBF8F1'
+        } : { fontSize: '15px' }
+      });
+      document.querySelectorAll('pre.mermaid').forEach((el) => {
+        const idx = parseInt(el.dataset.mIdx, 10);
+        el.removeAttribute('data-processed');
+        el.textContent = mermaidSources[idx];
+      });
+      mermaid.run({ querySelector: 'pre.mermaid' }).catch(() => {});
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('paper_reader_theme', theme);
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-btn') === theme);
+      });
+      renderMermaidForTheme(theme);
+    }
+
+    applyFont(savedSize);
+
+    // 2. TOC Drawer & Diagram Modal
+    function openDiagramModal(btn) {
+      const card = btn.closest('.mermaid-card');
+      const svg = card ? card.querySelector('svg') : null;
+      if (!svg) return;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = '';
+      body.appendChild(svg.cloneNode(true));
+      document.getElementById('diagram-modal').classList.add('open');
+    }
+    function closeDiagramModal() {
+      document.getElementById('diagram-modal').classList.remove('open');
+    }
+    function toggleToc(open) {
+      document.getElementById('toc-drawer').classList.toggle('open', open);
+      document.getElementById('toc-backdrop').classList.toggle('open', open);
+    }
+    document.querySelectorAll('.toc-item').forEach((a) => {
+      a.addEventListener('click', () => toggleToc(false));
+    });
+
+    // 3. Reading Progress Bar
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      const pct = max > 0 ? (h.scrollTop / max) * 100 : 0;
+      document.getElementById('progress-bar').style.width = pct.toFixed(1) + '%';
+    }, { passive: true });
+
+    // 4. Init KaTeX & Mermaid after scripts load
+    window.addEventListener('load', () => {
+      if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+      setTheme(savedTheme);
+    });
+  </script>
+</body>
+</html>
