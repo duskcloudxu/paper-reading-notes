@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Towards a Science of Scaling Agent Systems (arXiv &#x27;25 / v3 &#x27;26)</title>
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Mermaid for architecture & result diagrams -->
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-serif: "New York", "Songti SC", Georgia, "Noto Serif SC", serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --body-size: 17px;
+      --line-height: 1.8;
+      --max-width: 760px;
+      --radius: 14px;
+    }
+
+    /* Theme 1: Warm Paper (Default for iPad/Phone long reading) */
+    html[data-theme="paper"] {
+      --bg: #FBF8F1;
+      --surface: #F4EFE4;
+      --surface-elev: #FFFFFF;
+      --text: #23201B;
+      --text-muted: #665E52;
+      --border: #E6DEC8;
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.11);
+      --code-bg: #EFE9DC;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(45, 35, 20, 0.08);
+    }
+
+    /* Theme 2: Crisp Light */
+    html[data-theme="light"] {
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --surface-elev: #FFFFFF;
+      --text: #111827;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --code-bg: #F1F5F9;
+      --claim-bg: #EFF6FF; --claim-fg: #1D4ED8;
+      --proven-bg: #ECFDF5; --proven-fg: #047857;
+      --infer-bg: #FEF2F2; --infer-fg: #B91C1C;
+      --link-bg: #F5F3FF; --link-fg: #6D28D9;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    /* Theme 3: OLED Night */
+    html[data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-elev: #1C232D;
+      --text: #E6EDF3;
+      --text-muted: #8B949E;
+      --border: #30363D;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --code-bg: #21262D;
+      --claim-bg: rgba(59, 130, 246, 0.18); --claim-fg: #93C5FD;
+      --proven-bg: rgba(16, 185, 129, 0.18); --proven-fg: #6EE7B7;
+      --infer-bg: rgba(239, 68, 68, 0.18); --infer-fg: #FCA5A5;
+      --link-bg: rgba(139, 92, 246, 0.18); --link-fg: #C4B5FD;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--body-size);
+      line-height: var(--line-height);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Glass Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    }
+    .top-bar-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #FFF;
+      border-color: var(--accent);
+    }
+
+    /* Quick Step Pills */
+    .step-nav {
+      max-width: var(--max-width);
+      margin: 14px auto 0;
+      padding: 0 18px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .step-nav::-webkit-scrollbar { display: none; }
+    .step-pill {
+      flex: 0 0 auto;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .step-pill:hover, .step-pill:active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main Reading Container */
+    .article {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+    @media (min-width: 768px) {
+      .article { padding: 28px 36px 60px; }
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+    .venue-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 18px 0 24px;
+      font-size: 14.5px;
+    }
+    .meta-card ul { margin: 0; padding-left: 18px; }
+    .meta-card li { margin: 5px 0; }
+
+    /* Headings */
+    .heading-l2 {
+      margin: 40px 0 16px;
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      font-size: 1.32em;
+      line-height: 1.35;
+      scroll-margin-top: 72px;
+    }
+    .heading-l3 {
+      margin: 30px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.16em;
+      line-height: 1.4;
+      scroll-margin-top: 72px;
+    }
+    .heading-l4 {
+      margin: 20px 0 8px;
+      font-size: 0.98em;
+      font-weight: 700;
+      color: var(--accent);
+      scroll-margin-top: 72px;
+    }
+    .heading-l4.sub-en { color: #2563EB; }
+    .heading-l4.sub-zh { color: var(--accent); }
+    .heading-l4.sub-math { color: #059669; }
+    .heading-l4.sub-vocab { color: #7C3AED; }
+    html[data-theme="dark"] .heading-l4.sub-en { color: #93C5FD; }
+    html[data-theme="dark"] .heading-l4.sub-math { color: #6EE7B7; }
+    html[data-theme="dark"] .heading-l4.sub-vocab { color: #C4B5FD; }
+
+    p { margin: 0 0 14px; text-align: left; word-break: break-word; }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin: 6px 0; }
+    strong { font-weight: 700; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-word;
+    }
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 16px 0;
+    }
+    .code-block code { background: none; padding: 0; }
+
+    .section-divider {
+      border: none;
+      border-top: 1px dashed var(--border);
+      margin: 30px 0;
+    }
+
+    /* Callouts & Critical Reading Tags */
+    .callout {
+      margin: 16px 0;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      color: var(--text-muted);
+      font-size: 0.95em;
+    }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+      vertical-align: baseline;
+    }
+    .tag-claim { background: var(--claim-bg); color: var(--claim-fg); }
+    .tag-proven { background: var(--proven-bg); color: var(--proven-fg); }
+    .tag-infer { background: var(--infer-bg); color: var(--infer-fg); }
+    .tag-link { background: var(--link-bg); color: var(--link-fg); }
+
+    .local-file-pill {
+      display: inline-block;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+
+    /* Tables (Horizontal scroll on mobile) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88em;
+      min-width: 520px;
+    }
+    th, td {
+      padding: 10px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    th {
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Math blocks */
+    .math-block {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .katex-display { margin: 0 !important; }
+
+    /* Mermaid Diagrams */
+    .mermaid-card {
+      margin: 20px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-elev);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .mermaid-toolbar {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zoom-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mermaid-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .mermaid {
+      display: inline-block;
+      min-width: 100%;
+      margin: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+    }
+    .mermaid svg {
+      max-width: 100% !important;
+      height: auto !important;
+      font-size: 15px !important;
+    }
+
+    /* Fullscreen Diagram Lightbox */
+    .diagram-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      flex-direction: column;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    }
+    .diagram-modal.open { display: flex; }
+    .diagram-modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #FFF;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .diagram-modal-body {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface-elev);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .diagram-modal-body svg {
+      min-width: 680px;
+      max-width: none !important;
+      height: auto !important;
+    }
+
+    /* Floating TOC Button & Drawer (One-thumb friendly) */
+    .toc-fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      z-index: 950;
+      background: var(--accent);
+      color: #FFF;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 980;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toc-backdrop.open { opacity: 1; pointer-events: auto; }
+    .toc-drawer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      top: 0;
+      width: min(84vw, 360px);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 990;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .toc-drawer.open { transform: translateX(0); }
+    .toc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .toc-list {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 12px 24px;
+      flex: 1;
+    }
+    .toc-item {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 2px;
+    }
+    .toc-item.l2 { font-weight: 700; color: var(--accent); margin-top: 8px; }
+    .toc-item.l3 { padding-left: 22px; color: var(--text-muted); }
+    .toc-item:hover, .toc-item.active { background: var(--accent-soft); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="back-link" href="index.html">← 精读书架</a>
+      <div class="controls">
+        <button class="ctrl-btn" onclick="adjustFont(-1)" aria-label="缩小字体">A-</button>
+        <button class="ctrl-btn" onclick="adjustFont(1)" aria-label="放大字体">A+</button>
+        <button class="ctrl-btn" data-theme-btn="paper" onclick="setTheme('paper')">护眼</button>
+        <button class="ctrl-btn" data-theme-btn="light" onclick="setTheme('light')">浅色</button>
+        <button class="ctrl-btn" data-theme-btn="dark" onclick="setTheme('dark')">夜间</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="step-nav" aria-label="快速跳转">
+    <a class="step-pill" href="#step-0">🎯 第 0 步 · 粗读定位</a>
+    <a class="step-pill" href="#step-1">🔬 第 1 步 · 分节精读</a>
+    <a class="step-pill" href="#step-2">💡 第 2 步 · 输出复盘</a>
+  </nav>
+
+  <main class="article">
+    <div class="hero">
+      <span class="venue-badge">System Paper Deep-Read</span>
+      <h1>Towards a Science of Scaling Agent Systems (arXiv &#x27;25 / v3 &#x27;26)</h1>
+      <p class="hero-sub">Towards a Science of Scaling Agent Systems</p>
+    </div>
+
+    <div class="meta-card"><ul><li><strong>论文全称</strong>：<em>Towards a Science of Scaling Agent Systems</em></li><li><strong>作者与机构</strong>：Yubin Kim, Ken Gu, Chanwoo Park, Chunjong Park, Samuel Schmidgall, A. Ali Heydari, Yao Yan, Zhihan Zhang, Yuchen Zhuang, Yun Liu, Mark Malhotra, Paul Pu Liang, Hae Won Park, Yuzhe Yang, Xuhai Xu, Yilun Du, Shwetak Patel, Tim Althoff, Daniel McDuff, Xin Liu（Google Research, Google DeepMind &amp; MIT）</li><li><strong>版本 / 年份</strong>：<code>arXiv:2512.08296v3</code>（2026 年 4 月 8 日更新版）</li><li><strong>本地原文</strong>：<span class="local-file-pill" title="file:///c:/Users/taoxu/OneDrive/Documents/projects-win/Paper%20Playground/papers_pdf/17_Scaling_Agent_Systems_arXiv2512.pdf">📄 17_Scaling_Agent_Systems_arXiv2512.pdf</span></li><li><strong>开源代码</strong>：https://github.com/ybkim95/agent-scaling</li><li><strong>当前阶段</strong>：✅ 第 0 步：粗读定位已完成 ｜ ✅ 第 1 步：分节精读已完成 ｜ ✅ 第 2 步：输出与复盘已完成</li></ul></div>
+<hr class="section-divider">
+<h2 id="step-0" class="heading-l2" data-step="0">第 0 步：粗读定位报告</h2>
+<h3 id="sec-3-1-一句话说清" class="heading-l3">1. 一句话说清</h3>
+<p>这篇文章用 <strong>260 组严格控制变量（统一 Prompt、工具接口与总计算预算）的实验</strong>，横跨 6 个真实交互式 Agent 基准、5 种经典拓扑架构（单 Agent + 4 种多 Agent）与 3 大主流大模型家族（OpenAI / Google / Anthropic），首次系统推导出<strong>多 Agent 协作的量化缩放规律与架构选择方程</strong>，直接证伪了“More Agents Is All You Need”的朴素直觉：多 Agent 相对单 Agent 的整体均值变化仅为 <strong><span class="math-inline">\(-0.3\%\)</span></strong>（区间从金融并行分析的 <strong><span class="math-inline">\(+80.8\%\)</span></strong> 到串行规划的 <strong><span class="math-inline">\(-70.0\%\)</span></strong>），并量化了三大机制——<strong>能力饱和阈值（单 Agent 超过 ~45% 后加 Agent 边际收益转负）</strong>、<strong>工具-协调权衡</strong>与<strong>架构依赖的误差放大（Independent 放大 17.2× vs. Centralized 压制到 4.4×）</strong>，在留出配置上以 <strong>87% 准确率</strong>预测最优拓扑，可信度高且统计检验极为克制诚实。</p>
+<h3 id="sec-4-2-keshav-5-个-c-自检" class="heading-l3">2. Keshav 5 个 C 自检</h3>
+<div class="table-scroll"><table><thead><tr><th>维度</th><th>评估</th></tr></thead><tbody><tr><td><strong>Category（论文类型）</strong></td><td>大规模受控实证研究 + 量化缩放规律建模（Empirical Scaling Science for Agent Systems）。</td></tr><tr><td><strong>Context（研究背景）</strong></td><td>早期多 Agent 论文（如 <em>More Agents Is All You Need</em>、MetaGPT、多 Agent 辩论）大多在静态单轮基准（HumanEval、GSM8K、MMLU）上靠投票集成刷出“加 Agent 单调变强”的假象；一旦进入需要持续环境交互、局部可观测、状态演化的真实 Agentic 任务，现有研究既混杂了 Prompt/算力混淆变量，也缺乏解释“何时该用多 Agent”的量化理论。</td></tr><tr><td><strong>Correctness（假设是否成立与潜在盲区）</strong></td><td><strong>扎实之处</strong>：① 严格区分 Agentic 与静态任务，强制所有架构共享相同工具接口、Prompt 模板与匹配的总推理 Token 预算（均值 4,800 tokens/trial）；② 在 §4.5 主动做了集群稳健标准误（Cluster-robust SE，<span class="math-inline">\(G=6\)</span>）与 Holm–Bonferroni 多重检验校正，诚实降级部分数据集层面的预测因子为“方向性规律”；③ 在 Appendix B 用未见过的 GPT-5.2、Gemini-3.0 Pro/Flash 做了样本外验证。<br><span class="tag tag-infer">隐藏假设与局限</span>：① <strong>固定总 Token 预算假设</strong>——把多 Agent 的总推理轮数/Token 压到和单 Agent 同等规模，天然惩罚了需要长上下文思考的规划任务（现实中很多团队愿意花 5× 算力换 5% 精度）；② <strong>样本量偏小</strong>——Docker 评测昂贵导致 SWE-bench Verified 与 Terminal-Bench 仅测了 20 个子样本（95% Bootstrap CI 宽达 ±20 个百分点）；③ <strong>无参数微调 &amp; 同构提示词</strong>——所有实验使用冻结权重和统一 Prompt，未针对多 Agent 做专门的 Prompt 工程或协作微调；④ <strong>回归预测力中等</strong>——6 基准跨验证 <span class="math-inline">\(R^2_{\text{CV}}=0.373\)</span>（换用 ACI 后 <span class="math-inline">\(0.413\)</span>），跨数据集留一法（LODO）绝对值预测较弱，只保证<strong>架构相对排序</strong>稳定。</td></tr><tr><td><strong>Contributions（核心贡献）</strong></td><td>① 建立 260 组受控实验基准框架，将多 Agent 拆解为 5 种可做结构消融的标准拓扑（SAS / Independent / Decentralized / Centralized / Hybrid）；② 发现“模型智力与协调架构非线性对齐”现象，证明加 Agent 存在超线性轮次开销 <span class="math-inline">\(T \propto (n+0.5)^{1.724}\)</span> 与 3–4 个 Agent 的实用资源天花板；③ 提出 20 参数混合效应缩放方程与 <strong>45% 能力饱和决策边界</strong>（留出架构选择准确率 87%）；④ 结合 MAST 误差分类量化了 4 类错误与轨迹级误差放大倍数（17.2× → 4.4×）。</td></tr><tr><td><strong>Clarity（写得清不清楚）</strong></td><td>叙事极具说服力、图表信息密度极高（Figure 1–5 和 Table 2/4/5 一目了然），唯一略显繁琐之处是 §4.3 回归方程符号较多，且将部分关键稳健性表格（Table 12–16）放在附录 F，需对照阅读。</td></tr></tbody></table></div>
+<h3 id="sec-5-3-论证链图" class="heading-l3">3. 论证链图</h3>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    P[&quot;问题：现有 MAS 评测多基于静态单轮任务且未控变量，导致“加 Agent 必变强”的误判，缺乏量化选型原则&quot;]
+    D[&quot;实验设计：严格匹配 Prompt / 工具 / 总 Token 预算，在 6 个真实 Agentic 基准 × 5 种拓扑 × 3 大模型家族跑 260 组受控实验&quot;]
+    M[&quot;核心机制拆解：测量 5 项过程指标 (开销 O% / 消息密度 c / 冗余度 R / 协调效率 Ec / 误差放大 Ae) 与回归缩放方程&quot;]
+    E[&quot;关键实证：MAS 均值 -0.3% (+80.8% 金融并行 vs -70.0% 串行规划)；单 Agent &gt;45% 出现能力饱和；轮次按 (n+0.5)^1.724 超线性膨胀&quot;]
+    C[&quot;结论：架构-任务对齐 (而非 Agent 数量) 决定成败；固定预算下 3-4 个 Agent 即达天花板，模型以 87% 准确率自动选最优拓扑&quot;]
+
+    P --&gt; D --&gt; M --&gt; E --&gt; C</pre></div></div>
+<h3 id="sec-6-4-论文骨架-严格按原文目录" class="heading-l3">4. 论文骨架（严格按原文目录）</h3>
+<ul>
+<li><strong>§1 Introduction</strong>：界定 Agentic 任务与静态基准的本质区别（上下文整合 vs. 多样性权衡），指出“More agents is all you need”的盲区并预告核心缩放定律与 3 大模式。</li>
+<li><strong>§2 Related Work</strong>：梳理 SAS 与 MAS 拓扑分类、Agentic Benchmark 演进（ABC 清单）以及神经缩放定律与协作缩放的差异。</li>
+<li><strong>§3 Agent Systems and Tasks</strong>：形式化定义智能体系统 <span class="math-inline">\(\mathcal{S}=(A, E, C, \Omega)\)</span>、5 种标准拓扑的复杂度对比（Table 2）、任务级/轨迹级误差放大指标（§3.1），以及 Agentic 任务的数学定义与 6 大基准设计原则（§3.2，Table 1）。</li>
+<li><strong>§4 Experiments &amp; Results</strong>：全篇核心（占正文 16 页）——</li>
+<li><strong>§4.1 Setup</strong>：260 组配置细节、3 大模型家族（Intelligence Index 42–71）、控制变量方案与 5 项过程指标定义。</li>
+<li><strong>§4.2 Main Results</strong>：6 基准主结果对比（Figure 2）、执行轨迹解剖（PlanCraft 过度拆解 vs. Finance 并行综合）、领域复杂度 <span class="math-inline">\(D\)</span> 与厂商特异性签名。</li>
+<li><strong>§4.3 Scaling principles</strong>：推导 20 参数混合效应缩放回归方程（Eq. 1，Table 3–5），量化工具-效率权衡、45% 能力饱和边界与 87% 架构选择准确率。</li>
+<li><strong>§4.4 Coordination Efficiency, Error Dynamics, and Information Transfer</strong>：推导轮次幂律 <span class="math-inline">\(T \propto (n+0.5)^{1.724}\)</span>、消息密度对数饱和、异构模型组合（Figure 4）、Agent 数量上限（Figure 5）、4 类错误解剖与 Token 经济成本分析（Figure 3）。</li>
+<li><strong>§4.5 Robustness and Sensitivity Analysis</strong>：集群稳健标准误（Table 14）、Holm–Bonferroni 多重校正（Table 15）、ACI 能力指标替代（Table 13）与跨领域留一法泛化检验。</li>
+<li><strong>§5 Limitations</strong>：坦诚列出 7 大局限（大群体涌现未知、异构模型未突破饱和阈值、工具密集型协议缺失、未做专属 Prompt 调优、SWE/Terminal 仅 20 样本、Token 序列化通信瓶颈、小集群保守推断）。</li>
+<li><strong>§6 Conclusion</strong>：总结全文发现，强调“能力饱和”是经受双重统计检验的最稳健规律。</li>
+<li><strong>Appendix A–F</strong>：模型智力指数重构（Table 6）、GPT-5.2 / Gemini-3.0 样本外验证（Table 7–10）、领域复杂度 <span class="math-inline">\(D\)</span> 计算（Table 11）、数据集与 LangChain/LiteLLM 实现细节、信息增益公式（Eq. 2–3）及完整稳健性附表（Table 12–16）。</li>
+</ul>
+<h3 id="sec-7-5-关键图表-阅读顺序-先看-figure-1-table-2-figu" class="heading-l3">5. 关键图表（阅读顺序：先看 Figure 1 → Table 2 → Figure 2 → Table 4 &amp; 5 → Figure 5）</h3>
+<ol>
+<li><strong>先看 Figure 1（首页总览）</strong>：一图看懂三大模型家族随 Intelligence Index 提升时 5 种架构的分化——最强 MAS 相对单 Agent 在 GPT-5 上仅 +12.3%，而在 Gemini 2.5 Pro（-4.6%）和 Claude Sonnet 4.5（-7.2%）上反而不如单 Agent。</li>
+<li><strong>再看 Table 2（5 种架构理论复杂度表）</strong>：把 SAS 与 4 种 MAS 的 LLM 调用数、串行深度、通信开销与内存复杂度摆在同一张表里，是整篇结构消融的蓝图。</li>
+<li><strong>核心看 Figure 2（6 基准箱线图主结果）</strong>：最震撼的一张图——Finance Agent 全线暴涨（+57% 到 +80.8%），PlanCraft 全线暴跌（-39% 到 -70%），SWE-bench 全线微跌（-2% 到 -15%），彻底粉碎“多 Agent 通用有效”神话。</li>
+<li><strong>细读 Table 4 &amp; Table 5（回归系数表 + 过程指标常量表）</strong>：Table 5 一眼看出 Hybrid 开销高达 515%、每千 Token 成功率跌至单 Agent 的 1/5（13.6 vs. 67.7），Independent 轨迹误差放大 17.2×；Table 4 给出每个交互项的统计显著性。</li>
+<li><strong>最后看 Figure 5（Agent 数量 <span class="math-inline">\(n_a \in \{1,3,5,7,9\}\)</span> 扩展曲线）</strong>：直观展示 Gemini 2.0 Flash 在 7 个 Agent 见顶、而更强的 Gemini 2.5 Pro 在 5 个甚至更早见顶——直接呼应“人机神话”的协作上限。</li>
+</ol>
+<h3 id="step-1" class="heading-l3" data-step="1">6. 重点建议（第 1 步怎么分配精力）</h3>
+<ul>
+<li><strong>🔥 强烈建议精读</strong>：<strong>§3</strong>（形式化定义与 5 种拓扑消融逻辑）、<strong>§4.2</strong>（6 基准反差与轨迹案例解剖）、<strong>§4.3</strong>（缩放方程与 45% 决策边界）、<strong>§4.4</strong>（超线性轮次幂律、误差吸收与经济成本）、<strong>§4.5</strong>（极高质量的统计学自我审查，防止误读结论）。</li>
+<li><strong>👀 扫一下就够</strong>：<strong>§1</strong>（核心论点在摘要已明确）、<strong>§2</strong>（常规文献综述）、<strong>§4.1</strong>（实验配置细节，需要查数据时回看即可）、<strong>§5 &amp; §6</strong>（局限性与总结）。</li>
+</ul>
+<h3 id="sec-9-7-先修知识" class="heading-l3">7. 先修知识</h3>
+<ol>
+<li><strong>Agentic vs. Non-agentic 评测差异</strong>：静态基准（HumanEval、MMLU）靠多数投票（Self-Consistency / Ensemble）消除随机错误，因此加 Agent 几乎稳赚；而交互式 Agent 任务存在<strong>状态漂移与误差级联</strong>，投票无法消除上一步的坏状态。</li>
+<li><strong>神经缩放定律（Kaplan et al., 2020）</strong>：参数/算力按幂律稳定降低 Loss；本文旨在检验多 Agent 系统的“协作缩放”是否也存在类似的普适规律。</li>
+<li><strong>MAST（Multi-Agent System Failure Taxonomy, Cemri et al. 2025）</strong>：将多 Agent 失败归为系统设计、Agent 间对齐、任务验证三大类，是本文 §4.4 误差剖析的直接上游框架。</li>
+</ol>
+<h3 id="sec-10-8-值不值得读-ai-系统架构-人机神话-视角" class="heading-l3">8. 值不值得读（AI 系统架构 / “人机神话”视角）</h3>
+<p><strong>必读（P0 级标杆实证）</strong>。它是目前回答<strong>“AI 时代有没有《人月神话》式的协作上限”</strong>最硬核、数据最扎实的学术论文，直接提供了两大高价值武器：</p>
+<ol>
+<li><strong>工程选型避坑指南</strong>：以后在团队设计 Agent 系统时，不再凭感觉拍脑袋“上个多 Agent 蜂群”，而是直接对照三条红线——<strong>单 Agent 基线是否已过 45%？任务能否天然并行拆解（无强串行依赖）？工具数是否过多导致 Token 预算被切碎？</strong></li>
+<li><strong>系统层研究空白（Gap）</strong>：论文 §5(vi) 明确点出，多 Agent 协作的根本成本与延迟下限源于<strong>“基于自然语言 Token 的序列化通信范式”</strong>——所有思考都必须压成文本再由另一个 Agent 重读。如何在 Infra/架构层突破这层税（如<strong>潜空间通信 / KV-Cache 直接共享 / 推测式并行执行 + 早停剪枝 / 专用小模型协调器</strong>），正是下一代 Agent Infra 最值得深挖的方向。</li>
+</ol>
+<hr class="section-divider">
+<h2 id="step-1" class="heading-l2" data-step="1">第 1 步：分节精读</h2>
+<blockquote class="callout">
+<p><strong>阅读策略说明</strong>：严格按原文 §1–§6 顺序展开。其中 <strong>§1、§2、§4.1、§5、§6</strong> 属于“扫一下就够”的节，给出精炼总结与衔接；<strong>§3、§4.2、§4.3、§4.4、§4.5</strong> 为核心重点节，完整展开英文要点、中文讲解（显式拆分为<strong>作者声称的 / 实验证明的 / 批判性推断与未交代细节</strong>）、关键数字/公式、专业词汇，并在 §3 与 §4.2 嵌入架构拓扑图与主结果图。</p>
+</blockquote>
+<hr class="section-divider">
+<h3 id="sec-12-1-introduction-扫一下就够" class="heading-l3">§1 Introduction（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：作者指出，虽然多 Agent 系统（MAS）在代码、网页、金融与科研领域迅速普及，但绝大多数声称“加 Agent 必变强”的评测都停留在单轮静态基准（如 HumanEval 5 Agent 达 89%），掩盖了真实交互式任务（持续多步交互、局部可观测、基于反馈动态调整策略）中<strong>“上下文整合 vs. 探索多样性”</strong>的根本冲突。单 Agent（SAS）拥有统一记忆流，全局上下文近乎常数时间可达；而多 Agent 天然造成信息碎片化，必须支付把全局上下文压缩进消息的<strong>协调税（coordination tax）</strong>。为此，作者在 260 组严格控制变量的实验中构建了量化缩放模型，揭示能力饱和（&gt;45%）、工具-协调权衡与误差放大（17.2× vs. 4.4×）三大机制。</li>
+<li><span class="tag tag-link">衔接下一节</span>：确立“真实 Agentic 任务下协调税主导缩放行为”的核心问题后，§2 系统回顾单/多 Agent 定义、Agentic 基准演进以及协作缩放定律的既有研究。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-13-2-related-work-扫一下就够" class="heading-l3">§2 Related Work（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：§2 从三条脉络定位本文：① <strong>SAS vs. MAS 界定</strong>：强调即便单模型用了 CoT、工具调用或 Self-Reflection，只要仍在单一推理焦点（solitary reasoning locus）内循环，就仍属 SAS；同时引用近期反例指出强单模型常打平甚至反超 MAS，且 Anthropic 报告称多 Agent 消耗高达 15× Token。② <strong>Agentic 基准演进</strong>：引用 Zhu et al. 的 ABC 清单，说明静态任务靠投票纠错，而交互任务中 10 轮后各 Agent 世界状态重叠度仅剩 34%，错误会级联而非抵消。③ <strong>缩放定律与协调机制</strong>：对比神经网络的幂律缩放与多 Agent 的 Logistic 饱和趋势，指出既有工作尚未找到跨领域的普适缩放定律，从而引出本文的受控形式化框架。</li>
+<li><span class="tag tag-link">衔接下一节</span>：厘清文献缺口后，§3 正式给出智能体系统、5 种标准通信拓扑与 Agentic 任务的数学定义。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-14-3-agent-systems-and-tasks-重点精读" class="heading-l3">§3 Agent Systems and Tasks（🔥 重点精读）</h3>
+<h4 id="sec-15-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Unified system formalism</strong>: An agent system is formalized as <span class="math-inline">\(\mathcal{S} = (A, E, C, \Omega)\)</span> comprising agents <span class="math-inline">\(A = \{a_1, \dots, a_n\}\)</span>, a shared environment <span class="math-inline">\(E\)</span>, a communication topology <span class="math-inline">\(C\)</span>, and an orchestration policy <span class="math-inline">\(\Omega\)</span>, where each agent <span class="math-inline">\(a_i\)</span> operates via an LLM policy <span class="math-inline">\(\Phi_i\)</span>, tool action space <span class="math-inline">\(\mathcal{A}_i\)</span>, internal memory <span class="math-inline">\(M_i\)</span>, and history-to-action mapping <span class="math-inline">\(\pi_i: \mathcal{H} \to \mathcal{A}_i\)</span>.</li>
+<li><strong>Structured ablation over five canonical topologies</strong>: Rather than testing ad-hoc frameworks, the paper designs a <span class="math-inline">\(2\times 2\)</span> ablation along orchestrator presence and peer communication—comparing <strong>SAS</strong> (<span class="math-inline">\(O(k)\)</span> calls, zero overhead) against <strong>Independent</strong> (pure parallel ensemble + concatenation without cross-check), <strong>Centralized</strong> (star orchestrator with hierarchical verification), <strong>Decentralized</strong> (all-to-all peer debate rounds), and <strong>Hybrid</strong> (orchestrator + lateral peer edges).</li>
+<li><strong>Dual error-amplification lens</strong>: The authors separate <em>communication</em> (message passing) from <em>coordination</em> (strategic direction) and define both a task-level error amplification factor <span class="math-inline">\(A_e^{\text{task}} = E_{\text{MAS}} / E_{\text{SAS}}\)</span> (<span class="math-inline">\(\approx 1.1\text{–}1.3\)</span>) and a trace-level error amplification factor <span class="math-inline">\(A_e^{\text{trace}}\)</span> (<span class="math-inline">\(\approx 4\text{–}17\)</span>) capturing extra computational work triggered by inter-agent failures.</li>
+<li><strong>Formal operationalization of agentic tasks</strong>: A task <span class="math-inline">\(T\)</span> is defined as genuinely <em>agentic</em> only if the best interactive policy <span class="math-inline">\(\pi\)</span> exceeds the best single-forward-pass function <span class="math-inline">\(g(x)\)</span> by a relative margin <span class="math-inline">\(\delta\)</span>, enforcing three properties: sequential interdependence, partial observability, and adaptive strategy formation (trajectory length <span class="math-inline">\(L &gt; 3\)</span>).</li>
+</ol>
+<h4 id="sec-16-架构拓扑对比图-table-2-可视化" class="heading-l4">架构拓扑对比图（Table 2 可视化）</h4>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">flowchart TD
+    subgraph SAS[&quot;SAS 单智能体: O(k) 调用 | 0 通信开销&quot;]
+        S1[&quot;Agent (统一上下文循环)&quot;]
+    end
+
+    subgraph IND[&quot;MAS-Independent 独立并行: O(nk)+O(1) | 开销 58%&quot;]
+        I1[&quot;Agent 1&quot;] --&gt; IA[&quot;Aggregator (仅拼接无校验)&quot;]
+        I2[&quot;Agent 2&quot;] --&gt; IA
+        I3[&quot;Agent 3&quot;] --&gt; IA
+    end
+
+    subgraph CEN[&quot;MAS-Centralized 中心编排: O(rnk)+O(r) | 开销 285%&quot;]
+        CO[&quot;Orchestrator (拆解+验证瓶颈)&quot;] &lt;--&gt; C1[&quot;Sub-Agent 1&quot;]
+        CO &lt;--&gt; C2[&quot;Sub-Agent 2&quot;]
+        CO &lt;--&gt; C3[&quot;Sub-Agent 3&quot;]
+    end
+
+    subgraph DEC[&quot;MAS-Decentralized 去中心辩论: O(dnk)+O(1) | 开销 263%&quot;]
+        D1[&quot;Agent 1&quot;] &lt;--&gt; D2[&quot;Agent 2&quot;]
+        D2 &lt;--&gt; D3[&quot;Agent 3&quot;]
+        D3 &lt;--&gt; D1
+        D1 --&gt; DV[&quot;Majority Voting 共识&quot;]
+        D2 --&gt; DV
+        D3 --&gt; DV
+    end
+
+    subgraph HYB[&quot;MAS-Hybrid 混合拓扑: O((r+p)nk) | 开销 515%&quot;]
+        HO[&quot;Orchestrator&quot;] &lt;--&gt; H1[&quot;Sub-Agent 1&quot;]
+        HO &lt;--&gt; H2[&quot;Sub-Agent 2&quot;]
+        HO &lt;--&gt; H3[&quot;Sub-Agent 3&quot;]
+        H1 &lt;--&gt; H2
+        H2 &lt;--&gt; H3
+    end</pre></div></div>
+<h4 id="sec-17-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果用分布式系统 / 组织管理来类比，§3 本质上是在做<strong>“组织架构控制变量实验”</strong>：把人（模型）、工具（API）和工时（总 Token 预算）全部锁死，只换组织形态——单兵作战（SAS）、各自干完直接拼 PPT（Independent）、项目经理分派并把关（Centralized）、全员圆桌辩论投票（Decentralized）、以及既有经理又有跨组私聊（Hybrid）。通过这种正交拆解，论文把过去玄学般的“Multi-Agent 效果”精准归因到两个开关：<strong>有没有中心审稿人（Orchestrator）</strong>，以及<strong>要不要同事间横向沟通（Peer Communication）</strong>。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：这 5 种标准拓扑覆盖了主流 LLM 多 Agent 系统的核心通信模式，且通过强制匹配工具接口、轨迹长度 <span class="math-inline">\(L&gt;3\)</span> 与单 Agent 归一化基准，能够干净地把“协调架构效应”从“实现差异/算力堆砌”中剥离出来。</li>
+<li><span class="tag tag-proven">实验证明的</span>：Table 2 给出了严格的渐近复杂度账单——Independent 虽能实现 <span class="math-inline">\(n\)</span> 倍并行且通信开销仅为 1，却放弃了所有交叉纠错；Centralized 串行深度为 <span class="math-inline">\(r\)</span>、通信开销 <span class="math-inline">\(r\cdot n\)</span>，稳定推理但把 Orchestrator 变成了单点瓶颈；Hybrid 的通信开销叠加上了横向轮次（<span class="math-inline">\(r\cdot n + p\cdot m\)</span>），记忆复杂度膨胀至 <span class="math-inline">\(O((r+p)\cdot n \cdot k)\)</span>。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>Independent 的定义偏“稻草人”</strong>：作者规定 Independent 的聚合器 <code>synthesis_only</code> <strong>严禁做交叉验证或多数投票</strong>，只做机械拼接，这虽然在消融逻辑上很纯粹（隔离“纯并行”），但也人为放大了 Independent 在后续实验中的惨败（17.2× 误差放大），现实中很少有工程系统会傻到完全不做过滤或投票就直接拼接输出。</li>
+<li><strong>黑板模式与共享内存被排除</strong>：作者以“经典黑板系统依赖结构化消息而非自然语言”为由未纳入共享内存/看板架构，但在 2026 年的真实工程（如共享 Git 仓库、共享任务看板）中，<strong>通过外部持久化状态异步协作</strong>恰恰是绕开自然语言消息税的关键手段，这是本文分类体系的一个盲区。</li>
+<li><span class="tag tag-link">衔接下一节</span>：搭建好 5 种拓扑的形式化框架与 6 大 Agentic 基准原则后，§4.1 交代 260 组受控实验的具体参数配置与指标定义。</li>
+</ul>
+<h4 id="sec-18-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>智能体交互演化方程</strong>：</li>
+</ul>
+<div class="math-block">\[
+\alpha_{i,t} = \pi_i(h_{i,t}), \quad o_{i,t} = E(\alpha_{i,t}), \quad h_{i,t+1} = h_{i,t} \oplus (\alpha_{i,t}, o_{i,t})
+\]</div>
+<p>其中 <span class="math-inline">\(\alpha_{i,t} \in \mathcal{A}_i\)</span> 为第 <span class="math-inline">\(i\)</span> 个 Agent 在 <span class="math-inline">\(t\)</span> 步的工具调用动作，<span class="math-inline">\(o_{i,t}\)</span> 为环境反馈，<span class="math-inline">\(h_{i,t}\)</span> 为受 <code>MAX_TOKENS</code> 截断约束的历史轨迹。</p>
+<ul>
+<li><strong>Agentic 任务的数学判据</strong>：</li>
+</ul>
+<div class="math-block">\[
+\frac{\max_{\pi} \mathbb{E}[R(\tau)] - \max_{g} \mathbb{E}[R(g(x))]}{\max_{\pi} \mathbb{E}[R(\tau)]} &gt; \delta
+\]</div>
+<p>其中 <span class="math-inline">\(\pi\)</span> 为多步交互策略，<span class="math-inline">\(g(x)\)</span> 为任意单次前向推理函数，<span class="math-inline">\(R\)</span> 为任务成功率，<span class="math-inline">\(\delta\)</span> 为任务相关阈值；衡量“多步环境交互相对单次推理的不可替代增益”。</p>
+<ul>
+<li><strong>任务级误差放大因子</strong>：</li>
+</ul>
+<div class="math-block">\[
+A_e^{\text{task}} = \frac{E_{\text{MAS}}}{E_{\text{SAS}}}, \quad E = 1 - P
+\]</div>
+<p><span class="math-inline">\(A_e^{\text{task}} &gt; 1\)</span> 表示多 Agent 净引入错误，<span class="math-inline">\(&lt; 1\)</span> 表示净抑制错误；与之互补的轨迹级指标 <span class="math-inline">\(A_e^{\text{trace}}\)</span> 从 Token 执行轨迹中衡量因协调失败引发的额外计算开销。</p>
+<h4 id="sec-19-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>solitary reasoning locus</strong>（单一推理焦点）：单 Agent 系统的本质特征——感知、规划、行动全部发生在同一个 LLM 上下文循环中（含 Self-Reflection）。</li>
+<li><strong>coordination tax</strong>（协调税）：多 Agent 因信息碎片化，必须将全局上下文有损压缩为 Agent 间消息所付出的 Token、延迟与认知同步成本。</li>
+<li><strong>structural ablation</strong>（结构消融）：通过正交开关（有无 Orchestrator × 有无 Peer 通信）系统隔离特定协调机制的实验设计。</li>
+<li><strong>sequential interdependence</strong>（串行互依赖性）：后续动作严格依赖前序环境观测结果的任务特性，是衡量任务能否拆给多 Agent 并行的核心维度。</li>
+<li><strong>trace-level error amplification</strong>（轨迹级误差放大）：衡量单点错误在多 Agent 交互链条中引发级联返工与冗余计算的倍数。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-20-4-1-setup-扫一下就够" class="heading-l3">§4.1 Setup（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：作者在 6 个 Agentic 基准上跑了 <span class="math-inline">\(N=260\)</span> 组受控实验（4 个主基准 BrowseComp-Plus / Finance-Agent / PlanCraft / WorkBench 各测 9 模型 × 5 架构 = 180 组，每组 50–100 样本；SWE-bench Verified 与 Terminal-Bench 因 Claude Sonnet 3.7 于 2026 年 2 月下线各测 8 模型 × 5 架构 = 80 组，因 Docker 开销每组取 20 样本子集），工具数跨度 <span class="math-inline">\(T \in \{2, 3, 4, 5, 7, 16\}\)</span>。三大模型家族覆盖 Intelligence Index 42–71（OpenAI GPT-5 系列、Google Gemini 2.0/2.5 系列、Anthropic Claude Sonnet 3.7/4/4.5），家族间架构缩放斜率最大差异仅 <span class="math-inline">\(\Delta_{\max}=0.023\)</span>（CV <span class="math-inline">\(&lt;0.02\)</span>）。关键控制手段是<strong>匹配总迭代/推理 Token 预算（均值 4,800 tokens/trial）</strong>，并定义了 5 个无严重多重共线性（VIF <span class="math-inline">\(&lt;5\)</span>）的过程指标：协调开销 <span class="math-inline">\(O\%\)</span>、消息密度 <span class="math-inline">\(c\)</span>、冗余度 <span class="math-inline">\(R\)</span>、协调效率 <span class="math-inline">\(E_c\)</span>、轨迹级误差放大 <span class="math-inline">\(A_e^{\text{trace}}\)</span>。</li>
+<li><span class="tag tag-link">衔接下一节</span>：交代完严谨的实验盘子与指标后，§4.2 正式揭晓 6 大基准的主结果，展示多 Agent 收益从 <span class="math-inline">\(+80.8\%\)</span> 到 <span class="math-inline">\(-70.0\%\)</span> 的剧烈撕裂。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-21-4-2-main-results-重点精读" class="heading-l3">§4.2 Main Results（🔥 重点精读）</h3>
+<h4 id="sec-22-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Extreme domain-dependence cancels out to near-zero average gain</strong>: Aggregated across all six benchmarks and architectures, MAS yields an overall mean change of <strong><span class="math-inline">\(-0.3\%\)</span></strong> (95% CI: <span class="math-inline">\([-58.7\%, +77.2\%]\)</span>, <span class="math-inline">\(\sigma=37.5\%\)</span>), spanning from <strong><span class="math-inline">\(+80.8\%\)</span></strong> on Finance Agent (Centralized: 0.631 vs. SAS 0.349) to <strong><span class="math-inline">\(-70.0\%\)</span></strong> on PlanCraft (Independent: 0.170 vs. SAS 0.568).</li>
+<li><strong>Task decomposability, not raw complexity, dictates MAS viability</strong>: Finance Agent (<span class="math-inline">\(D=0.407\)</span>) and PlanCraft (<span class="math-inline">\(D=0.419\)</span>) share nearly identical domain complexity scores, yet diverge by 150 percentage points—Finance decomposes naturally into parallel streams (regulatory news, SEC filings, operational impact) with strong information gain correlation (<span class="math-inline">\(r=0.71, p&lt;0.001\)</span>), whereas PlanCraft forces artificial splitting of a 3-turn sequential crafting path, yielding weak information gain (<span class="math-inline">\(r=0.18, p=0.22\)</span>).</li>
+<li><strong>High baselines and sparse tools suppress MAS advantages</strong>: On SWE-bench Verified (SAS mean 0.522, above the ~45% saturation threshold), every MAS topology degrades performance (<span class="math-inline">\(-2.1\%\)</span> to <span class="math-inline">\(-14.9\%\)</span>); on Terminal-Bench (only 2 tools, SAS mean 0.344), heavy orchestration (Centralized) drops <span class="math-inline">\(-19.2\%\)</span> while lightweight Independent gains only <span class="math-inline">\(+1.7\%\)</span>.</li>
+<li><strong>Vendor-specific coordination signatures exist, but vanish on sequential tasks</strong>: In improvement-positive domains, Google Centralized surges <span class="math-inline">\(+164.3\%\)</span> on Finance Agent (0.740 vs. 0.280 SAS) while Anthropic excels on Workbench under Decentralized (<span class="math-inline">\(+10.8\%\)</span>); however, on sequential PlanCraft, all three vendors degrade sharply (<span class="math-inline">\(-25.3\%\)</span> to <span class="math-inline">\(-54.5\%\)</span>).</li>
+</ol>
+<h4 id="sec-23-主结果可视化-各基准相对-sas-基准的性能变化-figure-2-核心" class="heading-l4">主结果可视化：各基准相对 SAS 基准的性能变化（Figure 2 核心数据）</h4>
+<div class="mermaid-card"><div class="mermaid-toolbar"><span>📊 架构 / 流程图</span><button type="button" class="zoom-btn" onclick="openDiagramModal(this)">🔍 全屏放大</button></div><div class="mermaid-scroll"><pre class="mermaid">xychart-beta
+    title &quot;MAS 相对单 Agent (SAS) 性能变化 (%)：Centralized vs Decentralized&quot;
+    x-axis [&quot;Finance&quot;, &quot;BrowseComp&quot;, &quot;WorkBench&quot;, &quot;SWE-bench&quot;, &quot;Terminal&quot;, &quot;PlanCraft&quot;]
+    y-axis &quot;相对 SAS 变化 (%)&quot; -60 --&gt; 90
+    bar [80.8, 0.2, -1.2, -3.1, -19.2, -50.3]
+    bar [74.5, 9.2, 5.6, -5.4, -6.0, -41.5]</pre></div></div>
+<blockquote class="callout">
+<p>注：蓝色柱为 <strong>MAS-Centralized</strong>，浅色/第二组柱为 <strong>MAS-Decentralized</strong>（完整数据见下方关键数字；Independent 在 PlanCraft 上更暴跌至 <span class="math-inline">\(-70.0\%\)</span>）。</p>
+</blockquote>
+<h4 id="sec-24-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§4.2 的对比案例堪称整篇论文最精彩的“人月神话”现场复刻：</p>
+<ul>
+<li>在 <strong>PlanCraft</strong>（Minecraft 合成规划）里，单 Agent 只需要 3 步就能干净利落合成 <code>diorite_wall</code>（查配方 → 摆材料 → 合成）；但强行上了中心化多 Agent 后，Orchestrator 把这 3 步强行外包给 3 个子 Agent（Agent 1 查配方、Agent 2 查背包、Agent 3 执行合成），前两个完全是画蛇添足，结果把本来用来推理约束的宝贵 Token 全烧在了互相发消息和对齐状态上，成功率直接腰斩（<span class="math-inline">\(-50.3\%\)</span>）。</li>
+<li>反观 <strong>Finance Agent</strong>（财报与并购分析），单 Agent 串行搜新闻、翻 SEC 财报时广度不够；而中心化多 Agent 把“监管新闻 / SEC 财报 / 运营影响”拆成 3 条互不依赖的并行信息流，最后由 Orchestrator 综合，直接飙出 <strong><span class="math-inline">\(+80.8\%\)</span></strong> 的惊人增益。</li>
+</ul>
+<p>这就是 <strong>《人月神话》的 AI 版铁律</strong>：<strong>任务能不能并行拆解（可分解性），而不是任务有多难，决定了多 Agent 是“神助攻”还是“猪队友”。</strong></p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：多 Agent 并不具备普适优势，其收益严格由<strong>任务可分解性（串行互依赖程度）</strong>与<strong>架构-任务匹配度</strong>决定；固定 Token 预算下，强串行任务中 Agent 内部推理已吃干抹净 Token，任何跨 Agent 通信都会压缩推理质量。</li>
+<li><span class="tag tag-proven">实验证明的</span>：6 个基准呈现清晰的三分天下——① 可并行信息综合（Finance）：全线大涨 <span class="math-inline">\(+57\%\)</span> 至 <span class="math-inline">\(+80.8\%\)</span>；② 动态网页探索/多工具办公（BrowseComp / WorkBench）：仅去中心化小幅受益（<span class="math-inline">\(+9.2\%\)</span> / <span class="math-inline">\(+5.6\%\)</span>），中心化/独立反而持平或下跌；③ 强串行规划或高基线工程（PlanCraft / SWE-bench）：全线负收益（PlanCraft <span class="math-inline">\(-39.1\%\)</span> 至 <span class="math-inline">\(-70.0\%\)</span>，SWE-bench <span class="math-inline">\(-2.1\%\)</span> 至 <span class="math-inline">\(-14.9\%\)</span>）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>Finance Agent 的 <span class="math-inline">\(+80.8\%\)</span> 有多稳健？</strong> Finance Agent 样本量只有 50 条，且 Google 与 Anthropic 的 SAS 基线低至 <code>0.280</code>（远低于 OpenAI 的 <code>0.465</code>），导致相对百分比涨幅（<span class="math-inline">\(+164.3\%\)</span>、<span class="math-inline">\(+127.5\%\)</span>）看起来极其夸张；如果只看 OpenAI 强基线，Centralized 绝对值从 0.465 升到 0.79 依然很强，但侧面印证了<strong>“单 Agent 越弱、多 Agent 相对涨幅越容易好看”</strong>。</li>
+<li><strong>厂商差异只给现象未给归因</strong>：作者坦承未能拆解为什么 Google 在 Finance Centralized 表现最好、Anthropic 在 WorkBench 抗开销能力更强，只能归为“经验签名（empirical signatures）”，说明跨模型家族的 Prompt/指令遵循微差异仍是隐性变量。</li>
+<li><span class="tag tag-link">衔接下一节</span>：看清了 6 大基准从 <span class="math-inline">\(+80.8\%\)</span> 到 <span class="math-inline">\(-70.0\%\)</span> 的剧烈分化后，§4.3 试图把这些定性观察压缩成一条能直接预测未知配置的<strong>量化缩放回归方程</strong>。</li>
+</ul>
+<h4 id="sec-25-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>6 基准相对 SAS 变化全景（Figure 2 &amp; §4.2）</strong>：</li>
+<li><strong>Finance Agent</strong>（SAS <code>0.349</code>）：Centralized <code>+80.8%</code> (<code>0.631</code>)，Decentralized <code>+74.5%</code> (<code>0.609</code>)，Hybrid <code>+73.1%</code> (<code>0.604</code>)，Independent <code>+57%</code>。</li>
+<li><strong>BrowseComp-Plus</strong>（SAS <code>0.318</code>）：Decentralized <code>+9.2%</code> (<code>0.347</code>)，Hybrid <code>+6%</code>，Centralized <code>+0.2%</code>，Independent <code>-35%</code>。</li>
+<li><strong>WorkBench</strong>（SAS <code>0.629</code>）：Decentralized <code>+5.6%</code> (<code>0.664</code>)，Centralized <code>-1.2%</code>，Hybrid <code>-1.2%</code>，Independent <code>-11%</code>。</li>
+<li><strong>SWE-bench Verified</strong>（SAS <code>0.522</code>）：Hybrid <code>-2.1%</code> (<code>0.511</code>)，Centralized <code>-3.1%</code> (<code>0.506</code>)，Decentralized <code>-5.4%</code> (<code>0.494</code>)，Independent <code>-14.9%</code> (<code>0.444</code>)。</li>
+<li><strong>Terminal-Bench</strong>（SAS <code>0.344</code>）：Independent <code>+1.7%</code> (<code>0.350</code>)，Decentralized <code>-6%</code>，Hybrid <code>-15%</code>，Centralized <code>-19.2%</code> (<code>0.278</code>)。</li>
+<li><strong>PlanCraft</strong>（SAS <code>0.568</code>）：Hybrid <code>-39.1%</code> (<code>0.346</code>)，Decentralized <code>-41.5%</code> (<code>0.332</code>)，Centralized <code>-50.3%</code> (<code>0.282</code>)，Independent <code>-70.0%</code> (<code>0.170</code>)。</li>
+<li><strong>跨基准总体均值</strong>：<code>-0.3%</code>（95% CI：<code>[-58.7%, +77.2%]</code>，<span class="math-inline">\(\sigma = 37.5\%\)</span>）。</li>
+<li><strong>信息增益相关性</strong>：Finance Agent <span class="math-inline">\(r = 0.71\)</span>（<span class="math-inline">\(p &lt; 0.001\)</span>）vs. PlanCraft <span class="math-inline">\(r = 0.18\)</span>（<span class="math-inline">\(p = 0.22\)</span>）。</li>
+</ul>
+<h4 id="sec-26-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>task decomposability</strong>（任务可分解性）：任务能否自然拆分为互不阻塞的并行子流，是比表面难度更关键的多 Agent 适用判据。</li>
+<li><strong>artificial subtasks</strong>（人为拆解的子任务）：把本来只需单 Agent 几步直达的串行流程强行拆给多个 Agent，导致沟通成本吞噬推理预算。</li>
+<li><strong>least-worst optimization</strong>（次优/最小损害优化）：在全线退化的任务域（如 PlanCraft）中，架构选择退化为寻找“掉点最少”的拓扑。</li>
+<li><strong>empirical signatures</strong>（经验特征/签名）：不同模型家族在特定拓扑下展现出的稳定偏好，但尚未在机理层完全归因的现象。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-27-4-3-scaling-principles-重点精读" class="heading-l3">§4.3 Scaling principles（🔥 重点精读）</h3>
+<h4 id="sec-28-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Mechanistic 20-parameter regression model</strong>: Fitting a standardized mixed-effects regression across all 260 configurations—using base intelligence (<span class="math-inline">\(I\)</span>), agent count (<span class="math-inline">\(n_a\)</span>), tool count (<span class="math-inline">\(T\)</span>), single-agent baseline (<span class="math-inline">\(P_{\text{SA}}\)</span>), five empirical coordination metrics, and nine mechanistic interactions—achieves cross-validated <span class="math-inline">\(R^2_{\text{CV}} = 0.373\)</span> (rising to <strong><span class="math-inline">\(R^2_{\text{CV}} = 0.413\)</span></strong> with the task-grounded Agentic Capability Index, ACI) with zero dataset-specific parameters.</li>
+<li><strong>Baseline paradox / Capability ceiling (<span class="math-inline">\(\hat{\beta}_{17} = -0.236, p=0.004\)</span>)</strong>: The interaction <span class="math-inline">\(P_{\text{SA}} \times \log(1+n_a)\)</span> yields an analytical decision boundary at <strong><span class="math-inline">\(P_{\text{SA}}^* \approx 0.45\)</span></strong> (raw accuracy): once a single agent already solves &gt;45% of a task, adding more agents produces net negative returns as coordination overhead outweighs shrinking headroom.</li>
+<li><strong>Tool-coordination trade-off (<span class="math-inline">\(\hat{\beta}_{16} = -0.096, p=0.002\)</span>)</strong>: Multi-agent setups suffer a 2–6× coordination efficiency drop (<span class="math-inline">\(E_c\)</span>: 0.466 for SAS vs. 0.074 for Hybrid), and this inefficiency compounds steeply in tool-heavy workflows (<span class="math-inline">\(T=16\)</span> in WorkBench) where fixed per-agent token budgets get fragmented.</li>
+<li><strong>Linear intelligence scaling &amp; actionable architecture selection</strong>: Model capability exhibits a strictly linear main effect (<span class="math-inline">\(\hat{\beta}_I = 0.126, p=0.008\)</span>; quadratic <span class="math-inline">\(I^2\)</span> is <span class="math-inline">\(p=0.977\)</span>, showing no super-linear emergence). Using Equation 1 to rank topologies selects the best-performing architecture on <strong>87% of held-out configurations</strong> (vs. 20% random, 54% capability-only).</li>
+</ol>
+<h4 id="sec-29-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§4.3 做的事，相当于给“什么时候该用多 Agent”写了一套<strong>可计算的经验物理公式</strong>。最反常识的发现藏在 Table 4 的第一组主效应里：<strong>单纯增加 Agent 数量 <span class="math-inline">\(\log(1+n_a)\)</span> 的主效应系数只有 <span class="math-inline">\(+0.040\)</span>，且统计上完全不显著（<span class="math-inline">\(p=0.487\)</span>）！</strong> 也就是说，“堆 Agent 数量”本身几乎不直接产生成绩；真正起决定作用的，是它和<strong>单 Agent 基线能力 <span class="math-inline">\(P_{\text{SA}}\)</span> 的负向交互项（<span class="math-inline">\(-0.236\)</span>）</strong>，以及<strong>协调效率与工具数的负向交互项（<span class="math-inline">\(-0.096\)</span>）</strong>。</p>
+<p>这就像在分布式数据库里盲目加分片节点：如果单机已经能扛住大半流量（<span class="math-inline">\(P_{\text{SA}} &gt; 45\%\)</span>），或者业务涉及 16 张表的复杂跨表事务（<span class="math-inline">\(T=16\)</span> 工具密集），盲目分片带来的分布式锁与跨节点通信开销会直接把系统拖垮。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：不包含任何数据集专属参数的 20 参数方程不仅解释了跨领域方差，还能作为工程选型工具，以 87% 的准确率在留出配置上预测最优拓扑，并推导出纯数据驱动的 <span class="math-inline">\(P_{\text{SA}}^* \approx 0.45\)</span> 决策门槛。</li>
+<li><span class="tag tag-proven">实验证明的</span>：① 逐步加入过程指标与交互项使 <span class="math-inline">\(R^2_{\text{CV}}\)</span> 从 0.360 稳步提升到 0.373（ACI 下达 0.413，Table 3 &amp; 13）；② 单 Agent 效率 <span class="math-inline">\(E_c=0.466\)</span> 是 Hybrid（<span class="math-inline">\(0.074\)</span>）的 6.3 倍；③ 冗余度与 Agent 数交互 <span class="math-inline">\(R \times n_a\)</span> 仅提供微弱正收益（<span class="math-inline">\(+0.024, p=0.034\)</span>，在 4 Agent 下仅 +4.8% 标准化增益），远不足以抵消效率损失（绝对值大 4 倍）；④ 静态 Intelligence Index 与动态 Agentic 能力（ACI）相关性仅为 <span class="math-inline">\(r=0.45\)</span>，说明刷静态榜单不等于会做 Agent。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>20 个参数拟合 260 个点，<span class="math-inline">\(R^2_{\text{CV}} = 0.373\)</span> 并不算高</strong>：这意味着还有近 60% 的性能方差没被公式捕获（比如具体任务的语义特征、模型家族微差异），所以作者自己也在 Appendix B 承认——用该方程外推到 GPT-5.2 / Gemini-3.0 时，方程错误地把 Hybrid 预测成了最优（高估了 +37.0%），因为它没抓住高智商模型下 Hybrid 515% 开销的非线性惩罚。</li>
+<li><strong>87% 架构选择准确率是“域内留出（within-domain）”而非“跨新领域（LODO）”</strong>：在真正没见过的新业务上，你依然得先测出单 Agent 基线 <span class="math-inline">\(P_{\text{SA}}\)</span> 和工具复杂度 <span class="math-inline">\(T\)</span> 才能套公式，属于“半黑盒校准选型”而非零样本神谕。</li>
+<li><span class="tag tag-link">衔接下一节</span>：回归方程从宏观上立住了“效率与基线饱和”两大柱子后，§4.4 钻进执行轨迹微观层面，揭示 Token 轮次膨胀幂律、错误如何被吸收/放大，以及真实美元账单。</li>
+</ul>
+<h4 id="sec-30-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>核心缩放回归方程（Equation 1，标准化预测变量）</strong>：</li>
+</ul>
+<div class="math-block">\[
+P = \beta_0 + \beta_1(I-\bar{I}) + \beta_2(I-\bar{I})^2 + \beta_3\log(1+T) + \beta_4\log(1+n_a) + \dots + \beta_{16}(E_c \times T) + \beta_{17}(P_{\text{SA}} \times \log(1+n_a)) + \dots + \varepsilon
+\]</div>
+<p>关键显著项：<span class="math-inline">\(\hat{\beta}_1 = 0.126\)</span>（<span class="math-inline">\(p=0.008\)</span>，智力线性效应）、<span class="math-inline">\(\hat{\beta}_3 = 0.166\)</span>（<span class="math-inline">\(p&lt;0.001\)</span>，工具多样性）、<span class="math-inline">\(\hat{\beta}_{10} = 0.250\)</span>（<span class="math-inline">\(p=0.001\)</span>，基线难度代理）、<span class="math-inline">\(\hat{\beta}_{16} = -0.096\)</span>（<span class="math-inline">\(p=0.002\)</span>，效率-工具权衡）、<span class="math-inline">\(\hat{\beta}_{17} = -0.236\)</span>（<span class="math-inline">\(p=0.004\)</span>，基线悖论）、<span class="math-inline">\(\hat{\beta}_{14} = 0.024\)</span>（<span class="math-inline">\(p=0.034\)</span>，冗余微弱收益）。</p>
+<ul>
+<li><strong>单/多 Agent 量化决策边界</strong>：</li>
+</ul>
+<div class="math-block">\[
+P_{\text{SA}}^* = -\frac{\hat{\beta}_4}{\hat{\beta}_{17}} \approx \frac{0.040}{0.236} = 0.170 \quad (\text{反标准化后原始准确率} \approx 0.45)
+\]</div>
+<ul>
+<li><strong>五大架构过程指标常量（Table 5，匹配总预算 ~4,800 tokens）</strong>：</li>
+<li><strong>SAS</strong>：成功率 <code>0.466</code>，轮次 <code>7.2</code>，开销 <code>0%</code>，效率 <span class="math-inline">\(E_c = 0.466\)</span>，误差放大 <code>1.0×</code>，每千 Token 成功率 <code>67.7</code>。</li>
+<li><strong>Independent</strong>：成功率 <code>0.370</code>，轮次 <code>11.4</code>，开销 <code>58%</code>，效率 <code>0.234</code>，误差放大 <strong><code>17.2×</code></strong>，每千 Token 成功率 <code>42.4</code>。</li>
+<li><strong>Decentralized</strong>：成功率 <strong><code>0.477</code></strong>，轮次 <code>26.1</code>，开销 <code>263%</code>，效率 <code>0.132</code>，误差放大 <code>7.8×</code>，每千 Token 成功率 <code>23.9</code>。</li>
+<li><strong>Centralized</strong>：成功率 <code>0.463</code>，轮次 <code>27.7</code>，开销 <code>285%</code>，效率 <code>0.120</code>，误差放大 <strong><code>4.4×</code></strong>，每千 Token 成功率 <code>21.5</code>。</li>
+<li><strong>Hybrid</strong>：成功率 <code>0.452</code>，轮次 <code>44.3</code>，开销 <strong><code>515%</code></strong>，效率 <code>0.074</code>，误差放大 <code>5.1×</code>，每千 Token 成功率 <code>13.6</code>。</li>
+</ul>
+<h4 id="sec-31-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>baseline paradox / capability ceiling</strong>（基线悖论 / 能力饱和上限）：单 Agent 基线超过 ~45% 后，再加 Agent 因协调开销大于剩余提升空间而出现负收益的现象。</li>
+<li><strong>Agentic Capability Index (ACI)</strong>（智能体能力指数）：作者提出的新能力指标，即模型在 6 个交互式基准上的单 Agent 平均分，比静态 Intelligence Index（<span class="math-inline">\(r=0.45\)</span>）更能预测 Agent 表现。</li>
+<li><strong>efficiency-tools trade-off</strong>（效率-工具权衡）：工具数量越多，多 Agent 切分 Token 预算带来的协调效率惩罚越严重（<span class="math-inline">\(\hat{\beta}=-0.096\)</span>）。</li>
+<li><strong>denormalization</strong>（反标准化）：将标准化回归空间中的决策边界（0.170）还原回原始任务准确率尺度（~45%）的过程。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-32-4-4-coordination-efficiency-error-dy" class="heading-l3">§4.4 Coordination Efficiency, Error Dynamics, and Information Transfer（🔥 重点精读）</h3>
+<h4 id="sec-33-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Super-linear turn scaling creates a 3–4 agent resource ceiling</strong>: Total reasoning turns scale super-linearly with agent count as <span class="math-inline">\(T = 2.72 \times (n + 0.5)^{1.724}\)</span> (<span class="math-inline">\(R^2 = 0.974, p &lt; 0.001\)</span>), fundamentally steeper than neural parameter scaling (<span class="math-inline">\(b=0.76\)</span>); extrapolating to <span class="math-inline">\(n=10\)</span> predicts ~157 turns (<span class="math-inline">\(21.8\times\)</span> SAS), starving per-agent reasoning capacity beyond 3–4 agents under fixed budgets.</li>
+<li><strong>Logarithmic saturation of message density</strong>: Among communicating MAS variants, success saturates logarithmically with message density (<span class="math-inline">\(S = 0.73 + 0.28\ln(c), R^2=0.68\)</span>), plateauing around <span class="math-inline">\(c^* = 0.39\)</span> messages/turn (Decentralized 0.41 / Centralized 0.39); pushing Hybrid to 515% overhead adds redundancy rather than novel information.</li>
+<li><strong>Structured verification absorbs 22.7% of errors, while Independent amplifies them 17.2×</strong>: Centralized orchestrators slash context omission by <strong>66.8%</strong> (from 15.8–25.2% down to 8.3%) and logical contradiction by <strong>36.4%</strong>, keeping trace error amplification at <span class="math-inline">\(4.4\times\)</span>; meanwhile, Hybrid&#x27;s protocol complexity triggers a <strong>12.4%</strong> MAS-specific coordination failure rate and amplifies numerical drift to 26.4%.</li>
+<li><strong>Sharp economic &amp; heterogeneity trade-offs</strong>: Token efficiency plunges 3.1× for Centralized (21.5 vs. 67.7 successes/1K tokens) and 5.0× for Hybrid (13.6); marginal dollar cost per 1% gain is $0.008 (OpenAI), $0.012 (Google), and $0.024 (Anthropic). In centralized heterogeneous teams (Figure 4), <strong>sub-agent capability matters more than orchestrator capability</strong> across all three families.</li>
+</ol>
+<h4 id="sec-34-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>如果说前面三节告诉你“多 Agent 会撞墙”，§4.4 就直接把这堵墙的<strong>物理方程、失效机理和账单</strong>全摊在了桌面上——而且几乎条条精准对应《人月神话》：</p>
+<ol>
+<li><strong>超线性通信爆炸（<span class="math-inline">\(1.724\)</span> 次幂）</strong>：人类团队的沟通路径是 <span class="math-inline">\(O(n^2)\)</span>，多 Agent 的推理轮次实测是 <span class="math-inline">\((n+0.5)^{1.724}\)</span>——受限于带宽略低于平方，但依然远超线性！结果就是在固定预算下，<strong>超过 3–4 个 Agent 后，每个 Agent 分到的思考额度薄如蝉翼，全都在“开会”而不是“干活”</strong>。Figure 5 的实验曲线进一步证明：模型越弱（Gemini 2.0 Flash）最多撑到 7 个 Agent 见顶，模型越强（Gemini 2.5 Pro）在 5 个甚至更早就见顶掉头。</li>
+<li><strong>三个工作区间</strong>：作者把多 Agent 协调开销划成三段——<strong>欠协调（<span class="math-inline">\(O &lt; 100\%\)</span>）</strong>机制没启动，收益仅 +2–4%；<strong>黄金区间（<span class="math-inline">\(200\% &lt; O &lt; 300\%\)</span>）</strong>由 Centralized / Decentralized 主导，纠错吸收率最高（平均降错 22.7%，金融任务达 31.4%）；<strong>过协调（<span class="math-inline">\(O &gt; 400\%\)</span>）</strong>即 Hybrid，协议太复杂反倒制造出 12.4% 的专属协调故障。</li>
+<li><strong>异构组队的反直觉真相（Figure 4）</strong>：很多人以为“强模型当老板（Orchestrator）+ 便宜小模型当打工人（Sub-agent）”最划算，结果论文实测在三大模型家族上全部打脸——<strong>“弱老板 + 强打工人”全面打赢“强老板 + 弱打工人”</strong>！这说明执行层的推理质量才是硬通货，老板再聪明也救不回胡说八道的基层 Agent。</li>
+</ol>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：多 Agent 存在清晰的黄金协调带（200–300% 开销、消息密度 <span class="math-inline">\(c^*\approx 0.39\)</span>、冗余度 <span class="math-inline">\(R\approx 0.41\)</span>），且超过 3–4 个 Agent 后超线性轮次开销构成硬资源天花板。</li>
+<li><span class="tag tag-proven">实验证明的</span>：① 轮次幂律拟合度高达 <span class="math-inline">\(R^2=0.974\)</span>；② Token 重叠分析显示，成功轨迹的矛盾片段占比中位数仅 2.3%（失败轨迹高达 8.1%），且冗余度超过 <span class="math-inline">\(R&gt;0.50\)</span> 与成功率负相关（<span class="math-inline">\(r=-0.136, p=0.004\)</span>）；③ 跨领域架构排序高度一致（Kendall <span class="math-inline">\(\tau = 0.89\)</span>）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>幂律外推需谨慎</strong>：<span class="math-inline">\(T = 2.72 \times (n+0.5)^{1.724}\)</span> 是在跨架构均值上拟合的，且真实测点主要集中在 <span class="math-inline">\(n \le 4\)</span>（Figure 5 才扩展到 9），外推到 <span class="math-inline">\(n=10\)</span> 预测 157 轮本质上受限于当前“全文本轮询”协议；如果引入稀疏路由或分层树状拓扑（每层只管 3 个子节点），指数完全可能降到 <span class="math-inline">\(O(n\log n)\)</span>。</li>
+<li><strong>Figure 4 的异构收益仅在 Anthropic 显著</strong>：Anthropic 中心化“弱老板+强打工人”（0.42）竟然比“全强模型”（0.32）高出 31%，但 Appendix Table 12 显示在更广的 13 组异构对比中，中心化异构平均比纯强模型低 12.6 个百分点——说明“混搭模型降本增效”远没有想象中通用，极易踩坑。</li>
+<li><span class="tag tag-link">衔接下一节</span>：拆解完微观效率、误差与成本后，§4.5 开启最严苛的统计学压力测试，检验前面这么多漂亮结论里，到底哪些是真规律、哪些可能是小样本假象。</li>
+</ul>
+<h4 id="sec-35-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>轮次超线性缩放幂律</strong>：</li>
+</ul>
+<div class="math-block">\[
+T = 2.72 \times (n + 0.5)^{1.724}, \quad R^2 = 0.974, \quad 95\%\text{ CI}: [1.685, 1.763], \quad p &lt; 0.001
+\]</div>
+<p>对比：SAS 均值 <code>7.2</code> 轮，Decentralized <code>26.1</code> 轮（3.6×），Centralized <code>27.7</code> 轮（3.8×），Hybrid <code>44.3</code> 轮（6.2×）；外推 <span class="math-inline">\(n=6\)</span> 达 <code>~69</code> 轮，<span class="math-inline">\(n=10\)</span> 达 <code>~157</code> 轮。</p>
+<ul>
+<li><strong>消息密度对数饱和曲线</strong>：</li>
+</ul>
+<div class="math-block">\[
+S = 0.73 + 0.28 \ln(c), \quad R^2 = 0.68, \quad p &lt; 0.001
+\]</div>
+<p>性能平台期在 <span class="math-inline">\(c^* = 0.39\)</span> messages/turn；最优工作冗余度 <span class="math-inline">\(R \approx 0.41\)</span>（超过 <span class="math-inline">\(0.50\)</span> 负相关 <span class="math-inline">\(r=-0.136\)</span>）。</p>
+<ul>
+<li><strong>误差吸收率与信息增益（Eq. 2）</strong>：</li>
+</ul>
+<div class="math-block">\[
+\text{Absorb} = \frac{E_{\text{SAS}} - E_{\text{MAS}}}{E_{\text{SAS}}}, \qquad \Delta\mathcal{I} = \frac{1}{2}\log\frac{\text{Var}[Y \mid \mathbf{s}_{\text{pre}}]}{\text{Var}[Y \mid \mathbf{s}_{\text{post}}]}
+\]</div>
+<p>结构化验证平均降错 <code>22.7%</code>（Finance 最高 <code>31.4%</code>）；Independent 无纠错反增 <code>+4.6%</code>。</p>
+<ul>
+<li><strong>经济成本账单</strong>：每提升 1% 成功率的边际美元成本——OpenAI Hybrid 约 <code>\$0.008</code>，Google 约 <code>\$0.012</code>，Anthropic Hybrid 约 <code>\$0.024</code>（3× 昂贵）。</li>
+</ul>
+<h4 id="sec-36-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>super-linear scaling</strong>（超线性缩放）：开销增速快于输入规模的线性增速（此处指数 1.724 &gt; 1），直接导致大规模协作边际崩溃。</li>
+<li><strong>error absorption</strong>（误差吸收）：中心编排器审核或同伴辩论拦截并修正单点逻辑/数值错误的能力（平均降错 22.7%）。</li>
+<li><strong>numerical drift</strong>（数值漂移）：多轮计算中因舍入或单位换算错误级联累积导致相对偏差超过 5% 的故障（Hybrid 反将其放大至 26.4%）。</li>
+<li><strong>context omission</strong>（上下文遗漏）：推理步骤中遗忘先前已确立实体或约束的错误（Centralized 可将其大降 66.8%）。</li>
+<li><strong>operational coordination regimes</strong>（协调运行区间）：按开销划分的欠协调（&lt;100%）、最优带（200–300%）与过协调（&gt;400%）三阶段。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-37-4-5-robustness-and-sensitivity-analy" class="heading-l3">§4.5 Robustness and Sensitivity Analysis（🔥 重点精读）</h3>
+<h4 id="sec-38-英文要点" class="heading-l4 sub-en">英文要点</h4>
+<ol>
+<li><strong>Cluster-robust inference exposes dataset-level inflation</strong>: Clustering standard errors at the benchmark level (<span class="math-inline">\(G=6\)</span>, CR1 correction, <span class="math-inline">\(t_5\)</span> critical values) inflates SEs up to <span class="math-inline">\(2.9\times\)</span> for dataset-varying predictors (<code>log_tools</code>, <code>efficiency_x_tools</code>, <code>baseline_x_agents</code>); only <strong><code>single_agent_baseline</code> (<span class="math-inline">\(p=0.004\)</span>)</strong> and <strong><code>error_x_baseline</code> (<span class="math-inline">\(p=0.030\)</span>)</strong> retain significance at <span class="math-inline">\(\alpha=0.05\)</span> (Table 14).</li>
+<li><strong>Holm–Bonferroni multiple-comparison correction</strong>: Controlling family-wise error rate across all 19 predictors (on naive OLS <span class="math-inline">\(p\)</span>-values) leaves three survivors: <code>log_tools</code> (<span class="math-inline">\(p_{\text{Holm}}&lt;0.001\)</span>), <strong><code>single_agent_baseline</code> (<span class="math-inline">\(p_{\text{Holm}}=0.018\)</span>)</strong>, and <code>efficiency_x_tools</code> (<span class="math-inline">\(p_{\text{Holm}}=0.026\)</span>), cementing <strong>capability saturation</strong> as the single most robust finding across both checks (Table 15).</li>
+<li><strong>ACI outperforms static Intelligence Index</strong>: Swapping static Intelligence Index for task-grounded ACI (<span class="math-inline">\(r=0.45\)</span> correlation) lifts <span class="math-inline">\(R^2_{\text{CV}}\)</span> from <span class="math-inline">\(0.373 \to 0.413\)</span> with zero sign or significance reversals (Table 13).</li>
+<li><strong>Relative ranking generalizes better than absolute accuracy</strong>: While Leave-One-Dataset-Out (LODO) highlights the difficulty of predicting exact absolute scores on unseen domains, within-domain CV achieves <strong>87% optimal architecture selection</strong>, and the ~45% saturation threshold achieves a <strong>94% match rate</strong> across all 16 model×benchmark pairs on SWE-bench Verified and Terminal-Bench (<span class="math-inline">\(p&lt;0.001\)</span>).</li>
+</ol>
+<h4 id="sec-39-中文讲解" class="heading-l4 sub-zh">中文讲解</h4>
+<p>§4.5 是整篇论文学术含金量与诚实度最高的一节，堪比论文自带的“审稿人反驳专区”。很多实证论文拿到 260 个样本跑完普通 OLS 看到一堆 <span class="math-inline">\(p&lt;0.01\)</span> 就宣布“发现了普适定律”，但本文作者主动捅破了两层窗户纸：</p>
+<ol>
+<li><strong>伪重复（Pseudoreplication）风险</strong>：260 组实验其实只来自 <strong>6 个数据集</strong>，像工具数 <span class="math-inline">\(T\)</span> 这种变量在同一数据集里是常量，当成 260 个独立样本算标准误会严重虚低 <span class="math-inline">\(p\)</span> 值。一旦按 <span class="math-inline">\(G=6\)</span> 个数据集做集群稳健估计，标准误立刻膨胀 2.9 倍，导致“工具-协调权衡”等指标从“确证结论”退回到了“方向性趋势”。</li>
+<li><strong>多重比较陷阱</strong>：同时检验 19 个系数很容易碰巧撞出假阳性，加上 Holm–Bonferroni 校正后，只有 3 个指标存活。</li>
+</ol>
+<p>两道最狠的统计铁门筛完之后，<strong>唯一同时穿过两道门、屹立不倒的铁律就是“能力饱和（Capability Saturation）”</strong>——单 Agent 越强，多 Agent 的净增益越迅速趋零甚至转负。</p>
+<ul>
+<li><span class="tag tag-claim">作者声称的</span>：作者非常克制地将结论分级——“能力饱和”是经双重检验确证的核心规律，而“工具-协调权衡”与“开销-工具交互”则诚实标注为具有跨基准一致性的方向性规律（directional patterns）。</li>
+<li><span class="tag tag-proven">实验证明的</span>：① SWE-bench Verified 与 Terminal-Bench 16 组配置中，~45% 阈值命中率高达 94%（二项检验 <span class="math-inline">\(p&lt;0.001\)</span>）；② Appendix B 在 GPT-5.2、Gemini-3.0 Pro/Flash（Index=75）上的样本外验证中，整体 MAE=0.077、MAS-only MAE=0.061，5 大定性发现中有 11/15 项完全复现（能力饱和、中心/去中心最优、Hybrid 过开销 3 项 100% 复现）。</li>
+<li><span class="tag tag-infer">批判性推断与未交代细节</span>：</li>
+<li><strong>样本外验证暴露了跨厂商指数不可比</strong>：Appendix Table 10 显示，GPT-5.2、Gemini-3.0 Pro、Gemini-3.0 Flash 的静态 Intelligence Index 全都是 75，但在 BrowseComp-Plus 上单 Agent 表现分别是 <code>0.45 / 0.36 / 0.34</code>，导致 Gemini 靠多 Agent 涨了 +38.9% / +41.2%，而 GPT-5.2 只涨了 +6.7%（最后最优 MAS 全部收敛在 <code>0.48–0.50</code>）。这说明<strong>多 Agent 在某种程度上只是在“补齐较弱单 Agent 的短板”，却很难突破强模型群体的共同上限</strong>。</li>
+<li><span class="tag tag-link">衔接下一节</span>：做完严苛的统计自检后，§5 坦诚交代了从规模上限到 Token 通信瓶颈的 7 项研究局限。</li>
+</ul>
+<h4 id="sec-40-关键数字-公式" class="heading-l4 sub-math">关键数字 / 公式</h4>
+<ul>
+<li><strong>双重检验对照（Table 14 &amp; Table 15）</strong>：</li>
+<li><code>single_agent_baseline</code>：Naive <span class="math-inline">\(p=0.001\)</span> → Cluster-robust <span class="math-inline">\(p=\mathbf{0.004}\)</span>（存活）｜ Holm <span class="math-inline">\(p=\mathbf{0.018}\)</span>（存活）。</li>
+<li><code>error_x_baseline</code>：Naive <span class="math-inline">\(p=0.022\)</span> → Cluster-robust <span class="math-inline">\(p=\mathbf{0.030}\)</span>（存活）。</li>
+<li><code>efficiency_x_tools</code>：Naive <span class="math-inline">\(p=0.002\)</span> → Cluster-robust <span class="math-inline">\(p=0.205\)</span>（膨胀）｜ Holm <span class="math-inline">\(p=\mathbf{0.026}\)</span>（存活）。</li>
+<li><code>baseline_x_agents</code>：Naive <span class="math-inline">\(p=0.004\)</span> → Cluster-robust <span class="math-inline">\(p=0.105\)</span>（膨胀）｜ Holm <span class="math-inline">\(p=0.084\)</span>（边际显著）。</li>
+<li><strong>样本外泛化（Appendix B，Index = 75）</strong>：Overall MAE = <code>0.077</code>，MAS-only MAE = <code>0.061</code>，SAS-only MAE = <code>0.138</code>（线性外推系统性高估单 Agent）。</li>
+<li><strong>45% 饱和阈值在 Docker 双基准的命中率</strong>：<code>94%</code>（15/16 配置，<span class="math-inline">\(p &lt; 0.001\)</span>）。</li>
+</ul>
+<h4 id="sec-41-词汇" class="heading-l4 sub-vocab">词汇</h4>
+<ul>
+<li><strong>pseudoreplication</strong>（伪重复）：将同一聚类（如同一数据集）内的多次观测误当作完全独立样本，导致标准误被低估、假阳性上升的统计陷阱。</li>
+<li><strong>cluster-robust standard errors</strong>（集群稳健标准误）：允许同一数据集内部误差相关、仅按数据集数（<span class="math-inline">\(G=6\)</span>）计算自由度的保守推断方法。</li>
+<li><strong>Holm–Bonferroni correction</strong>（霍尔姆-邦费罗尼校正）：用于控制多假设检验中整体第一类错误率（FWER）的逐步降阶校正方法。</li>
+<li><strong>Leave-One-Dataset-Out (LODO)</strong>（留一数据集交叉验证）：每次留出整个基准不参与训练以检验跨全新任务域的泛化能力。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-42-5-limitations-扫一下就够" class="heading-l3">§5 Limitations（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：作者坦诚列出 7 项局限：① 仅系统探索到最多 9 个 Agent，更大规模群体是否会出现自发涌现尚属开放问题；② 13 组异构模型混搭实验未突破能力饱和上限，未来需探索真正具备认识论多样性（epistemic diversity）的异构架构或专职角色微调；③ 工具密集型环境缺乏专门的显式工具调度协议；④ 为控变量未做模型专属 Prompt 调优；⑤ 仅覆盖 6 个文本交互基准，且 SWE-bench / Terminal-Bench 受 Docker 成本限制仅用 20 样本（95% CI 宽达 ±20 pp）；⑥ <strong>根本经济瓶颈在于“Token 序列化通信范式”</strong>，未来潜空间推理（latent-space reasoning）或直接激活共享可能改写缩放曲线；⑦ 小集群（<span class="math-inline">\(G=6\)</span>）稳健推断天然偏保守，绝对值跨领域泛化仍具挑战。</li>
+<li><span class="tag tag-link">衔接下一节</span>：明确了当前结论的边界与未来演进方向后，§6 对全文作精炼收尾。</li>
+</ul>
+<hr class="section-divider">
+<h3 id="sec-43-6-conclusion-扫一下就够" class="heading-l3">§6 Conclusion（扫一下就够）</h3>
+<ul>
+<li><strong>精炼总结</strong>：基于 260 组受控实验，论文确立了智能体系统缩放的首批定量原则：<strong>能力饱和（单 Agent 超过 ~45% 后协作边际递减）</strong>是经双重统计检验最稳健的核心规律，辅以工具-协调权衡与架构依赖的轨迹误差放大（4.4× 至 17.2×）两大方向性规律。多 Agent 收益从 <span class="math-inline">\(+80.8\%\)</span> 到 <span class="math-inline">\(-70.0\%\)</span> 的剧烈分化证明：<strong>协调架构与任务可分解性的对齐，而非盲目堆叠 Agent 数量，才是多 Agent 系统的成败关键</strong>。</li>
+</ul>
+<hr class="section-divider">
+<h2 id="step-2" class="heading-l2" data-step="2">第 2 步：输出与复盘</h2>
+<h3 id="sec-45-1-takeaway-工程-研究视角-呼应-人机神话" class="heading-l3">1. Takeaway（工程 / 研究视角 &amp; 呼应“人机神话”）</h3>
+<ol>
+<li><strong>“人机神话”有了第一份硬核定量证明</strong>：在真实交互任务中，盲目堆 Agent 不会带来线性提速，反而触发两重硬墙——<strong>超线性沟通墙</strong>（轮次按 <span class="math-inline">\((n+0.5)^{1.724}\)</span> 膨胀，固定预算下 3–4 个 Agent 即达实用天花板）与<strong>能力饱和墙</strong>（单 Agent 已过 ~45% 后，再加 Agent 的协调税直接吃掉剩余空间）。</li>
+<li><strong>选架构的三条黄金红线（告别拍脑袋）</strong>：</li>
+</ol>
+<ul>
+<li><strong>能并行拆解、且单 Agent 基线偏低（&lt;45%）</strong> → 上 <strong>Centralized</strong>（Finance <span class="math-inline">\(+80.8\%\)</span>，误差放大压制在 4.4×，上下文遗漏大降 66.8%）。</li>
+<li><strong>高熵动态探索或工具繁多（需并行试错）</strong> → 上 <strong>Decentralized</strong>（BrowseComp <span class="math-inline">\(+9.2\%\)</span>，WorkBench <span class="math-inline">\(+5.6\%\)</span>）。</li>
+<li><strong>强串行约束规划，或单 Agent 已足够强（&gt;45%）</strong> → <strong>坚守单 Agent（SAS）</strong>，把算力砸在更强的单模型、更深的推理轮次和确定性工具/验证器上，别折腾花哨的多 Agent 蜂群。</li>
+</ul>
+<ol>
+<li><strong>验证机制决定下限，通信范式决定上限</strong>：没有交叉校验的 Independent 拓扑会把轨迹误差放大 17.2×；而过度复杂的 Hybrid（515% 开销）会制造 12.4% 专属协调故障。下一代多 Agent 系统的真正突破口不是“加更多 Agent”，而是<strong>摆脱自然语言 Token 序列化通信</strong>（如共享外部结构化状态、KV-Cache / 潜空间通信、确定性外部 Verifier）。</li>
+</ol>
+<h3 id="sec-46-2-我能用上什么-可直接复用的机制与研究空白" class="heading-l3">2. 我能用上什么（可直接复用的机制与研究空白）</h3>
+<ul>
+<li><strong>直接复用的工程决策清单</strong>：</li>
+</ul>
+<ol>
+<li><strong>上线多 Agent 前先测单 Agent 基线 <span class="math-inline">\(P_{\text{SA}}\)</span> 与工具数 <span class="math-inline">\(T\)</span></strong>：若单 Agent 已过 45% 且任务存在强步间依赖（如 SWE-bench 级代码修复或复杂规划），优先做单 Agent 的 Context Engineering 与工具优化，而非拆成多 Agent。</li>
+<li><strong>严格限制并发 Agent 数量与通信开销带</strong>：控制协调开销在 <strong>200%–300%</strong> 黄金区间、并发子 Agent 数量控制在 <strong>3–4 个以内</strong>，避免陷入 Hybrid 式 500%+ 的过协调泥潭。</li>
+<li><strong>异构模型配比反直觉避坑</strong>：如果做中心化编排，<strong>千万别用“顶级模型当经理 + 廉价小模型当执行者”</strong>——本文 Figure 4 跨三大家族一致证明，执行层 Sub-agent 的智商比 Orchestrator 更决定最终上限。</li>
+</ol>
+<ul>
+<li><strong>值得深挖的系统 / 算法研究空白（Gap）</strong>：</li>
+</ul>
+<ol>
+<li><strong>突破“自然语言消息税”的共享状态 / 潜空间协作</strong>：本文所有拓扑都靠文本消息传话；研究基于<strong>共享 KV-Cache、潜空间激活传递、或结构化外部看板（Blackboard）</strong>的协作协议，有望把 <span class="math-inline">\(1.724\)</span> 的超线性开销指数打回线性。</li>
+<li><strong>非固定预算下的延迟-算力帕累托前沿</strong>：本文锁死了总 Token 预算（~4,800 tokens），在推理算力廉价、追求 Wall-clock 极低延迟的线上场景中，<strong>推测式并行 Agent + 早停剪枝（Speculative Parallel Agents + Early Exit）</strong>如何改写 45% 饱和曲线，是极佳的 Infra 选题。</li>
+<li><strong>面向工具密集型任务（<span class="math-inline">\(T \ge 16\)</span>）的专用路由与工具隔离协议</strong>：直接回应 §5(iii)，设计分层工具授权与上下文按需挂载机制，避免多 Agent 切碎 Token 预算。</li>
+</ol>
+<h3 id="sec-47-3-面试说法-3-5-句地道英文-含局限性" class="heading-l3">3. 面试说法（3–5 句地道英文，含局限性）</h3>
+<blockquote class="callout">
+<p><em>Towards a Science of Scaling Agent Systems</em> (Google Research, DeepMind &amp; MIT, arXiv:2512.08296v3) is the first large-scale controlled empirical study quantifying when multi-agent systems actually beat single-agent baselines. Across 260 compute-matched configurations spanning six interactive agentic benchmarks, five canonical topologies, and three frontier LLM families, the authors refute &quot;more agents is all you need&quot;—showing a near-zero mean MAS gain (-0.3%, ranging from +80.8% on parallelizable financial analysis to -70.0% on sequential planning) governed by a super-linear turn-scaling law (<span class="math-inline">\(T \propto (n+0.5)^{1.724}\)</span>), a ~45% single-agent capability-saturation ceiling, a tool-coordination trade-off, and architecture-dependent trace error amplification (17.2× for Independent vs. 4.4× for Centralized), enabling 87% accuracy in held-out architecture selection. That said, the study has clear boundaries: it fixes total token budgets across SAS and MAS (penalizing compute-elastic speculative parallelism), relies on small 20-instance subsets for SWE-bench Verified and Terminal-Bench, only achieves moderate cross-validated <span class="math-inline">\(R^2\)</span> (0.373–0.413) with weaker cross-domain absolute extrapolation, and assumes token-serialized natural-language communication—leaving shared-state, latent-space, and verifier-backed multi-agent scaling wide open.</p>
+</blockquote>
+<h3 id="sec-48-4-延伸阅读顺序-值得追的引用" class="heading-l3">4. 延伸阅读顺序 &amp; 值得追的引用</h3>
+<ul>
+<li><strong>推荐阅读路径（前置 → 本篇 → 后续）</strong>：</li>
+</ul>
+<ol>
+<li><strong>前置基础</strong>：**Cemri et al. (2025, [15]) <em>Why Do Multi-Agent LLM Systems Fail?</em><strong>（先建立 MAST 14 种多 Agent 失效分类直觉）+ </strong>Cognition AI (2025, [18]) *Don&#x27;t Build Multi-Agents***（工程界一线实战反叛宣言）。</li>
+<li><strong>本篇核心</strong>：**Kim et al. (2026) *Towards a Science of Scaling Agent Systems***——用 260 组受控实验把工程直觉上升为定量缩放模型与 45% 决策边界。</li>
+<li><strong>后续对照</strong>：**Wes McKinney (O&#x27;Reilly) <em>The Mythical Agent-Month</em><strong>（软件工程人机瓶颈视角）+ </strong>Jason Wei (2025) *Asymmetry of Verification and Verifier&#x27;s Rule***（从验证者不对称性解释为什么某些任务能绕过人类/协调上限）。</li>
+</ol>
+<ul>
+<li><strong>最值得追的 3 篇原文关键引用</strong>：</li>
+<li>**[15] Cemri et al. (2025) — *Why Do Multi-Agent LLM Systems Fail?***：UC Berkeley 提出的 MAST 框架，本文 §4.4 误差剖析的直接基石。</li>
+<li>**[19] Zhu et al. (NeurIPS &#x27;25) — *Establishing Best Practices in Building Rigorous Agentic Benchmarks***：提出 Agentic Benchmark Checklist (ABC)，解释了为什么静态评测会造成高达 100% 的相对误判。</li>
+<li>**[42] Qian et al. (ICLR &#x27;25) — <em>Scaling Large Language Model-Based Multi-Agent Collaboration</em><strong> &amp; </strong>[43] Zhang et al. (ICML &#x27;25) — *Agentic Supernet***：代表“固定架构缩放”与“动态按查询搜索拓扑（降本至 6–45%）”两条前沿对照路线。</li>
+</ul>
+<h3 id="sec-49-5-总词汇表-15-个核心术语-按重要性排序" class="heading-l3">5. 总词汇表（15 个核心术语，按重要性排序）</h3>
+<div class="table-scroll"><table><thead><tr><th>序号</th><th>英文术语</th><th>中文释义</th><th>在本文中的语境</th></tr></thead><tbody><tr><td>1</td><td><strong>capability saturation / baseline paradox</strong></td><td>能力饱和 / 基线悖论</td><td>本文最稳健规律：单 Agent 基线超过 ~45% 后，增加 Agent 因协调开销大于剩余增益而出现负收益。</td></tr><tr><td>2</td><td><strong>coordination tax</strong></td><td>协调税</td><td>多 Agent 信息碎片化导致将全局上下文有损压缩为跨 Agent 消息的 Token 与延迟开销。</td></tr><tr><td>3</td><td><strong>architecture-task alignment</strong></td><td>架构-任务对齐</td><td>决定多 Agent 成败的核心原则——拓扑结构必须匹配任务的可分解性与串行依赖特征。</td></tr><tr><td>4</td><td><strong>trace-level error amplification (<span class="math-inline">\(A_e^{\text{trace}}\)</span>)</strong></td><td>轨迹级误差放大</td><td>衡量协调失败在执行轨迹中引发级联返工的倍数（Independent 17.2× vs. Centralized 4.4×）。</td></tr><tr><td>5</td><td><strong>tool-coordination trade-off</strong></td><td>工具-协调权衡</td><td>工具密集型任务（如 16 工具 WorkBench）中，多 Agent 切分 Token 预算导致协调效率显著恶化。</td></tr><tr><td>6</td><td><strong>solitary reasoning locus</strong></td><td>单一推理焦点</td><td>单 Agent 系统（SAS）的本质特征，所有感知、规划、工具调用共享统一上下文记忆流。</td></tr><tr><td>7</td><td><strong>super-linear turn scaling</strong></td><td>轮次超线性缩放</td><td>总推理轮次随 Agent 数按 <span class="math-inline">\(T \propto (n+0.5)^{1.724}\)</span> 膨胀，在固定预算下形成 3–4 个 Agent 的资源上限。</td></tr><tr><td>8</td><td><strong>Agentic Capability Index (ACI)</strong></td><td>智能体能力指数</td><td>作者提出的动态能力指标（6 基准单 Agent 均分），比静态 Intelligence Index（<span class="math-inline">\(r=0.45\)</span>）预测更准。</td></tr><tr><td>9</td><td><strong>error absorption</strong></td><td>误差吸收</td><td>中心编排器校验或同伴辩论拦截并修正单点错误的能力（平均降错 22.7%）。</td></tr><tr><td>10</td><td><strong>sequential interdependence</strong></td><td>串行互依赖性</td><td>后一步动作强依赖前一步环境观测的任务属性（如 PlanCraft），是多 Agent 协作的天敌。</td></tr><tr><td>11</td><td><strong>message density (<span class="math-inline">\(c\)</span>)</strong></td><td>消息密度</td><td>每轮推理的跨 Agent 消息数，与任务成功率呈对数饱和关系（平台期 <span class="math-inline">\(c^* \approx 0.39\)</span>）。</td></tr><tr><td>12</td><td><strong>coordination efficiency (<span class="math-inline">\(E_c\)</span>)</strong></td><td>协调效率</td><td>归一化后的单位轮次成功率 <span class="math-inline">\(S/(T/T_{\text{SAS}})\)</span>，SAS 达 0.466 而 Hybrid 暴跌至 0.074。</td></tr><tr><td>13</td><td><strong>cluster-robust inference</strong></td><td>集群稳健推断</td><td>按数据集（<span class="math-inline">\(G=6\)</span>）聚类校正标准误的保守统计检验，用于剔除伪重复导致的假显著性。</td></tr><tr><td>14</td><td><strong>token-centric communication paradigm</strong></td><td>Token 中心化通信范式</td><td>当前多 Agent 必须把推理序列化为自然语言 Token 传递的根本架构瓶颈。</td></tr><tr><td>15</td><td><strong>epistemic diversity</strong></td><td>认识论多样性</td><td>不同架构、微调或推理策略带来的真正视角互补，而非同质模型仅换角色 Prompt 的表面异构。</td></tr></tbody></table></div>
+  </main>
+
+  <button class="toc-fab" onclick="toggleToc(true)" aria-label="打开目录">☰ 目录</button>
+  <div class="toc-backdrop" id="toc-backdrop" onclick="toggleToc(false)"></div>
+  <aside class="toc-drawer" id="toc-drawer" aria-label="文章目录">
+    <div class="toc-header">
+      <span>📑 精读目录</span>
+      <button class="ctrl-btn" onclick="toggleToc(false)">关闭</button>
+    </div>
+    <div class="toc-list" id="toc-list">
+      <a class="toc-item l2" href="#step-0">第 0 步：粗读定位报告</a>
+<a class="toc-item l3" href="#sec-3-1-一句话说清">1. 一句话说清</a>
+<a class="toc-item l3" href="#sec-4-2-keshav-5-个-c-自检">2. Keshav 5 个 C 自检</a>
+<a class="toc-item l3" href="#sec-5-3-论证链图">3. 论证链图</a>
+<a class="toc-item l3" href="#sec-6-4-论文骨架-严格按原文目录">4. 论文骨架（严格按原文目录）</a>
+<a class="toc-item l3" href="#sec-7-5-关键图表-阅读顺序-先看-figure-1-table-2-figu">5. 关键图表（阅读顺序：先看 Figure 1 → Table 2 → Figure 2 → Table 4 &amp; 5 → Figure 5）</a>
+<a class="toc-item l3" href="#step-1">6. 重点建议（第 1 步怎么分配精力）</a>
+<a class="toc-item l3" href="#sec-9-7-先修知识">7. 先修知识</a>
+<a class="toc-item l3" href="#sec-10-8-值不值得读-ai-系统架构-人机神话-视角">8. 值不值得读（AI 系统架构 / “人机神话”视角）</a>
+<a class="toc-item l2" href="#step-1">第 1 步：分节精读</a>
+<a class="toc-item l3" href="#sec-12-1-introduction-扫一下就够">§1 Introduction（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-13-2-related-work-扫一下就够">§2 Related Work（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-14-3-agent-systems-and-tasks-重点精读">§3 Agent Systems and Tasks（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-20-4-1-setup-扫一下就够">§4.1 Setup（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-21-4-2-main-results-重点精读">§4.2 Main Results（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-27-4-3-scaling-principles-重点精读">§4.3 Scaling principles（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-32-4-4-coordination-efficiency-error-dy">§4.4 Coordination Efficiency, Error Dynamics, and Information Transfer（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-37-4-5-robustness-and-sensitivity-analy">§4.5 Robustness and Sensitivity Analysis（🔥 重点精读）</a>
+<a class="toc-item l3" href="#sec-42-5-limitations-扫一下就够">§5 Limitations（扫一下就够）</a>
+<a class="toc-item l3" href="#sec-43-6-conclusion-扫一下就够">§6 Conclusion（扫一下就够）</a>
+<a class="toc-item l2" href="#step-2">第 2 步：输出与复盘</a>
+<a class="toc-item l3" href="#sec-45-1-takeaway-工程-研究视角-呼应-人机神话">1. Takeaway（工程 / 研究视角 &amp; 呼应“人机神话”）</a>
+<a class="toc-item l3" href="#sec-46-2-我能用上什么-可直接复用的机制与研究空白">2. 我能用上什么（可直接复用的机制与研究空白）</a>
+<a class="toc-item l3" href="#sec-47-3-面试说法-3-5-句地道英文-含局限性">3. 面试说法（3–5 句地道英文，含局限性）</a>
+<a class="toc-item l3" href="#sec-48-4-延伸阅读顺序-值得追的引用">4. 延伸阅读顺序 &amp; 值得追的引用</a>
+<a class="toc-item l3" href="#sec-49-5-总词汇表-15-个核心术语-按重要性排序">5. 总词汇表（15 个核心术语，按重要性排序）</a>
+    </div>
+  </aside>
+
+  <div class="diagram-modal" id="diagram-modal" onclick="if(event.target===this) closeDiagramModal()">
+    <div class="diagram-modal-bar">
+      <span>🔍 图表全屏视图（支持双指缩放与拖动）</span>
+      <button class="ctrl-btn" onclick="closeDiagramModal()">关闭</button>
+    </div>
+    <div class="diagram-modal-body" id="diagram-modal-body"></div>
+  </div>
+
+  <script>
+    // 1. Theme & Font Size Persistence
+    const savedTheme = localStorage.getItem('paper_reader_theme') || 'paper';
+    const savedSize = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+
+    function applyFont(sz) {
+      const clamped = Math.max(14, Math.min(23, sz));
+      document.documentElement.style.setProperty('--body-size', clamped + 'px');
+      localStorage.setItem('paper_reader_font', clamped);
+    }
+    function adjustFont(delta) {
+      const cur = parseInt(localStorage.getItem('paper_reader_font') || '17', 10);
+      applyFont(cur + delta);
+    }
+
+    // Store raw mermaid sources for clean theme re-rendering
+    const mermaidSources = [];
+    document.querySelectorAll('pre.mermaid').forEach((el, idx) => {
+      mermaidSources.push(el.textContent);
+      el.dataset.mIdx = idx;
+    });
+
+    function renderMermaidForTheme(theme) {
+      if (typeof mermaid === 'undefined') return;
+      const mTheme = theme === 'dark' ? 'dark' : (theme === 'paper' ? 'base' : 'default');
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: mTheme,
+        securityLevel: 'loose',
+        flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 36, rankSpacing: 44, padding: 14, wrappingWidth: 280 },
+        themeVariables: theme === 'paper' ? {
+          fontSize: '15px',
+          primaryColor: '#F4EFE4',
+          primaryTextColor: '#23201B',
+          primaryBorderColor: '#B45309',
+          lineColor: '#78716C',
+          secondaryColor: '#EFE9DC',
+          tertiaryColor: '#FBF8F1'
+        } : { fontSize: '15px' }
+      });
+      document.querySelectorAll('pre.mermaid').forEach((el) => {
+        const idx = parseInt(el.dataset.mIdx, 10);
+        el.removeAttribute('data-processed');
+        el.textContent = mermaidSources[idx];
+      });
+      mermaid.run({ querySelector: 'pre.mermaid' }).catch(() => {});
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('paper_reader_theme', theme);
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-btn') === theme);
+      });
+      renderMermaidForTheme(theme);
+    }
+
+    applyFont(savedSize);
+
+    // 2. TOC Drawer & Diagram Modal
+    function openDiagramModal(btn) {
+      const card = btn.closest('.mermaid-card');
+      const svg = card ? card.querySelector('svg') : null;
+      if (!svg) return;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = '';
+      body.appendChild(svg.cloneNode(true));
+      document.getElementById('diagram-modal').classList.add('open');
+    }
+    function closeDiagramModal() {
+      document.getElementById('diagram-modal').classList.remove('open');
+    }
+    function toggleToc(open) {
+      document.getElementById('toc-drawer').classList.toggle('open', open);
+      document.getElementById('toc-backdrop').classList.toggle('open', open);
+    }
+    document.querySelectorAll('.toc-item').forEach((a) => {
+      a.addEventListener('click', () => toggleToc(false));
+    });
+
+    // 3. Reading Progress Bar
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      const pct = max > 0 ? (h.scrollTop / max) * 100 : 0;
+      document.getElementById('progress-bar').style.width = pct.toFixed(1) + '%';
+    }, { passive: true });
+
+    // 4. Init KaTeX & Mermaid after scripts load
+    window.addEventListener('load', () => {
+      if (typeof renderMathInElement !== 'undefined') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+      setTheme(savedTheme);
+    });
+  </script>
+</body>
+</html>
